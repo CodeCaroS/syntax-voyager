@@ -41,7 +41,7 @@
     "nitro": "3.0.260610-beta",
     "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "4.3.3",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vinext": "1.4.7",
     "vite": "8.4.1"
   },
