@@ -3186,8 +3186,39 @@ input,
     min-height: 44px;
   }
 
+  /* With the node profile open, the only free map area is the band between
+     the top controls and the profile sheet. Dock the search under the
+     controls, then grow the canvas up or down so its centre (the focused
+     star) lands in the middle of that band instead of behind the search box.
+     Band: search bottom (285px) to sheet top (100dvh - 42dvh - 14px); its
+     middle sits --focus-shift away from the viewport middle. */
+  .universe-shell:has(.node-inspector) {
+    --focus-shift: calc(135px - 21dvh);
+  }
+
   .universe-shell:has(.node-inspector) .universe-search {
-    bottom: calc(42dvh + 28px);
+    top: 196px;
+    bottom: auto;
+  }
+
+  .universe-shell:has(.node-inspector) .universe-canvas {
+    top: min(0px, calc(var(--focus-shift) * 2));
+    height: calc(100% + 2 * max(var(--focus-shift), calc(var(--focus-shift) * -1)));
+  }
+
+  .universe-shell:has(.node-inspector) .voyage-reticle {
+    top: calc(50% + var(--focus-shift));
+  }
+
+  /* Short phones: a smaller sheet (it scrolls) keeps part of the map open. */
+  @media (max-height: 640px) {
+    .galaxy-page .node-inspector {
+      max-height: 34dvh;
+    }
+
+    .universe-shell:has(.node-inspector) {
+      --focus-shift: calc(135px - 17dvh);
+    }
   }
 
   .universe-shell:has(.node-inspector) .navigator-steps,
@@ -3727,10 +3758,19 @@ input,
 }
 
 @media (max-width: 680px) {
+  /* Sits beside the brand instead of taking a row of the map. */
   .voyage-shell[data-view="galaxy"] .ai-transparency-notice {
-    top: 194px;
+    top: 18px;
     right: 18px;
     left: auto;
+  }
+
+  .voyage-shell[data-view="galaxy"] .ai-transparency-notice summary {
+    min-width: 0;
+  }
+
+  .voyage-shell[data-view="galaxy"] .ai-transparency-notice summary small {
+    display: none;
   }
 
   .voyage-shell[data-view="galaxy"] .ai-transparency-copy {
