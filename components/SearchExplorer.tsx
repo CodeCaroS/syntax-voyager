@@ -37,7 +37,6 @@ export interface SearchArticle {
   system: string;
   prerequisites: string[];
   relations: Array<{ target: string; type: string }>;
-  searchText: string;
   galaxy: string;
   tags: string[];
 }
@@ -125,6 +124,11 @@ export function SearchExplorer({
     pointerY: 0,
   });
   const reducedMotionRef = useRef(false);
+  // While the galaxy is only the blurred backdrop behind a lesson, Mission
+  // Control or the lab, the canvas draws one frame and then stops, so reading
+  // a page costs no animation work. wakeCanvasRef restarts the loop.
+  const activeRef = useRef(active);
+  const wakeCanvasRef = useRef(() => {});
   const arrivalRef = useRef({ id: "", startedAt: 0 });
   const warpRef = useRef<WarpState>({
     active: false,
@@ -146,6 +150,20 @@ export function SearchExplorer({
     duration: GALAXY_WARP_DURATION,
   });
   const [query, setQuery] = useState("");
+  // Lesson full text for search, fetched on first use (see generate-content).
+  // Until it arrives, search matches titles and summaries.
+  const [searchIndex, setSearchIndex] = useState<Record<string, string>>({});
+  const searchIndexRequestedRef = useRef(false);
+  const loadSearchIndex = useCallback(() => {
+    if (searchIndexRequestedRef.current) return;
+    searchIndexRequestedRef.current = true;
+    fetch("/generated/search-index.json")
+      .then((response) => (response.ok ? response.json() : {}))
+      .then((index: Record<string, string>) => setSearchIndex(index))
+      .catch(() => {
+        searchIndexRequestedRef.current = false;
+      });
+  }, []);
   const [selectedId, setSelectedId] = useState(articles[0]?.id ?? "");
   const [journeyPhase, setJourneyPhase] = useState<JourneyPhase>("cruising");
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -280,11 +298,11 @@ export function SearchExplorer({
   const results = useMemo(() => {
     if (!normalizedQuery) return navigableArticles;
     return navigableArticles.filter((article) =>
-      `${article.title} ${article.summary} ${article.searchText}`
+      `${article.title} ${article.summary} ${searchIndex[article.id] ?? ""}`
         .toLowerCase()
         .includes(normalizedQuery),
     );
-  }, [navigableArticles, normalizedQuery]);
+  }, [navigableArticles, normalizedQuery, searchIndex]);
 
   const selectedArticle = navigableArticles.find(
     (article) => article.id === selectedId,
@@ -508,6 +526,11 @@ export function SearchExplorer({
   }, [active, warpTo]);
 
   useEffect(() => {
+    activeRef.current = active;
+    if (active) wakeCanvasRef.current();
+  }, [active]);
+
+  useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {
       const reducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
@@ -669,6 +692,13 @@ export function SearchExplorer({
     };
 
     const draw = (time: number) => {
+      // Cap at about 60 fps. 120 Hz screens would otherwise redraw thousands
+      // of stars twice as often, and the per-frame easing below was tuned
+      // for 60 Hz.
+      if (previousFrameTime !== 0 && time - previousFrameTime < 12) {
+        animationFrame = window.requestAnimationFrame(draw);
+        return;
+      }
       const view = viewRef.current;
       const warp = warpRef.current;
       const galaxyTransition = galaxyTransitionRef.current;
@@ -1458,16 +1488,34 @@ export function SearchExplorer({
         context.restore();
       }
 
-      animationFrame = window.requestAnimationFrame(draw);
+      // Finish a warp or galaxy switch that is under way before pausing.
+      const keepRunning =
+        activeRef.current || warp.active || galaxyTransition.active;
+      animationFrame = keepRunning
+        ? window.requestAnimationFrame(draw)
+        : 0;
     };
 
-    const observer = new ResizeObserver(resize);
+    const wake = () => {
+      if (animationFrame) return;
+      previousFrameTime = 0;
+      animationFrame = window.requestAnimationFrame(draw);
+    };
+    wakeCanvasRef.current = wake;
+
+    const observer = new ResizeObserver(() => {
+      resize();
+      // A paused backdrop still needs one fresh frame at the new size.
+      wake();
+    });
     observer.observe(canvas);
     resize();
-    animationFrame = window.requestAnimationFrame(draw);
+    wake();
     return () => {
       observer.disconnect();
       window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
+      wakeCanvasRef.current = () => {};
     };
   }, [
     completeWarp,
@@ -1869,7 +1917,11 @@ export function SearchExplorer({
               id="warp-search"
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onFocus={loadSearchIndex}
+              onChange={(event) => {
+                loadSearchIndex();
+                setQuery(event.target.value);
+              }}
               placeholder="Variables, logic, functions..."
               autoComplete="off"
             />

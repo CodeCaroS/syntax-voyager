@@ -48,6 +48,7 @@ next-env.d.ts
 /output/
 /work/
 /lib/generated/
+/public/generated/
 
 # nitro build output
 /.output/

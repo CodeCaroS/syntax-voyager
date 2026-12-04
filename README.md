@@ -127,7 +127,7 @@ tests/
   unit/                    Interpreter, learning rules, config guards
   integration/             Real production server: HTML, status codes, metadata
   e2e/                     Playwright learning journeys
-public/                  Static assets
+public/                  Static assets (generated/ holds the lazy search index)
 ```
 
 Lesson front matter is the single source of truth for ordering, prerequisites,

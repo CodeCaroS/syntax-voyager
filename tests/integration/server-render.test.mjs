@@ -235,3 +235,19 @@ test("icons and the link-preview image are small, linked, and served", async () 
     assert.ok(size <= maxBytes, `${path} is ${size} bytes, budget ${maxBytes}`);
   }
 });
+
+test("lesson full text stays out of pages and loads as a separate search index", async () => {
+  // The layout payload repeats in every page and client navigation, so the
+  // ~85 KB of search text must not ride along with it.
+  for (const path of ["/", "/articles/loops", "/lab"]) {
+    const html = await (await render(path)).text();
+    assert.doesNotMatch(html, /searchText/, path);
+    assert.ok(html.length < 120_000, `${path} HTML is ${html.length} bytes`);
+  }
+
+  const response = await render("/generated/search-index.json");
+  assert.equal(response.status, 200);
+  const index = await response.json();
+  assert.equal(Object.keys(index).length, 50);
+  assert.match(index.loops, /infinite loop/);
+});
