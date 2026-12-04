@@ -6,6 +6,7 @@ import matter from "gray-matter";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const contentDirectory = path.join(root, "content", "lessons");
 const outputFile = path.join(root, "lib", "generated", "content.json");
+const searchIndexFile = path.join(root, "public", "generated", "search-index.json");
 const allowedRelations = new Set([
   "requires",
   "builds-on",
@@ -237,6 +238,19 @@ articles.sort((left, right) => {
 
 await fs.mkdir(path.dirname(outputFile), { recursive: true });
 await fs.writeFile(outputFile, `${JSON.stringify(articles, null, 2)}\n`);
+
+// Full-text search data is large (about 85 KB) and only needed once someone
+// types a query, so it ships as a static file the galaxy fetches on demand
+// instead of riding along in every page and navigation payload.
+await fs.mkdir(path.dirname(searchIndexFile), { recursive: true });
+await fs.writeFile(
+  searchIndexFile,
+  JSON.stringify(
+    Object.fromEntries(
+      articles.map((article) => [article.id, article.searchText]),
+    ),
+  ),
+);
 const drafts = articles.filter((article) => article.status === "draft").length;
 console.log(
   `Generated ${articles.length} validated articles (${drafts} draft, ${articles.length - drafts} published).`,

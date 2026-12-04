@@ -19,7 +19,6 @@ const searchArticles = articles.map(
     system,
     prerequisites,
     relations,
-    searchText,
   }) => ({
     id,
     title,
@@ -29,7 +28,6 @@ const searchArticles = articles.map(
     system,
     prerequisites,
     relations,
-    searchText,
     galaxy: galaxyForOrder(order).title,
     tags: Array.from(
       new Set([
