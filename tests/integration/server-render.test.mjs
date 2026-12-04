@@ -251,3 +251,72 @@ test("lesson full text stays out of pages and loads as a separate search index",
   assert.equal(Object.keys(index).length, 50);
   assert.match(index.loops, /infinite loop/);
 });
+
+test("robots.txt allows crawling and points to the sitemap", async () => {
+  const response = await render("/robots.txt");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/plain/);
+  const text = await response.text();
+  assert.match(text, /User-Agent: \*\nAllow: \//);
+  assert.match(text, /Sitemap: https:\/\/syntax-voyager\.vercel\.app\/sitemap\.xml/);
+});
+
+test("sitemap lists every lesson and view with absolute URLs", async () => {
+  const response = await render("/sitemap.xml");
+  assert.equal(response.status, 200);
+  const xml = await response.text();
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  assert.equal(urls.length, 54);
+  assert.equal(new Set(urls).size, urls.length);
+  for (const url of urls) assert.match(url, /^https:\/\/syntax-voyager\.vercel\.app\//);
+  assert.ok(urls.includes("https://syntax-voyager.vercel.app/articles"));
+  assert.ok(urls.includes("https://syntax-voyager.vercel.app/articles/loops"));
+  assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+});
+
+test("web manifest and theme colour are served", async () => {
+  const response = await render("/manifest.webmanifest");
+  assert.equal(response.status, 200);
+  const manifest = await response.json();
+  assert.equal(manifest.start_url, "/");
+  assert.ok(manifest.icons.length >= 2);
+  const head = (await (await render("/")).text()).split("</head>")[0];
+  assert.match(head, /<link rel="manifest" href="\/manifest.webmanifest"/);
+  assert.match(head, /<meta name="theme-color" content="#050909"/);
+});
+
+function jsonLd(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map(
+    (match) => JSON.parse(match[1]),
+  );
+}
+
+test("lessons carry LearningResource and breadcrumb structured data", async () => {
+  const html = await (await render("/articles/loops")).text();
+  const [data] = jsonLd(html);
+  const lesson = data["@graph"].find((node) => node["@type"] === "LearningResource");
+  const crumbs = data["@graph"].find((node) => node["@type"] === "BreadcrumbList");
+  assert.equal(lesson.name, "Loops");
+  assert.equal(lesson.url, "https://syntax-voyager.vercel.app/articles/loops");
+  assert.match(lesson.dateModified, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(lesson.competencyRequired.length > 0);
+  assert.equal(crumbs.itemListElement.length, 3);
+  assert.match(html, /<meta property="og:type" content="article"/);
+  assert.match(html, /<meta property="article:modified_time" content="\d{4}-\d{2}-\d{2}"/);
+});
+
+test("the lesson index links all 50 lessons and is linked from home", async () => {
+  const response = await render("/articles");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const links = new Set([...html.matchAll(/href="\/articles\/([a-z0-9-]+)"/g)].map((m) => m[1]));
+  assert.equal(links.size, 50);
+  const [data] = jsonLd(html);
+  assert.equal(data["@type"], "CollectionPage");
+  assert.equal(data.mainEntity.numberOfItems, 50);
+  assert.match(html, /<link rel="canonical" href="https:\/\/syntax-voyager\.vercel\.app\/articles"/);
+
+  const home = await (await render("/")).text();
+  assert.match(home, /href="\/articles"/);
+  assert.equal(jsonLd(home)[0]["@type"], "WebSite");
+});

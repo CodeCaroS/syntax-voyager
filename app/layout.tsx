@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import VoyageShell from "@/components/VoyageShell";
 import { articles, getArticleTitle } from "@/lib/content";
 import { pageMetadata, siteName, siteUrl } from "@/lib/seo";
@@ -54,6 +54,11 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   ...pageMetadata({ title: siteName, description, path: "/", canonical: false }),
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050909",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({

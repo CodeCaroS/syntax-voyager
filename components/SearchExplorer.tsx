@@ -1952,7 +1952,11 @@ export function SearchExplorer({
                 <p>No mapped coordinate matches that signal.</p>
               )}
             </div>
-          ) : null}
+          ) : (
+            <Link className="search-browse" href="/articles">
+              Browse all {articles.length} lessons
+            </Link>
+          )}
         </div>
 
         <div

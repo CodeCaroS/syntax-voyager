@@ -29,12 +29,18 @@ export function pageMetadata({
   description,
   path,
   canonical = true,
+  type = "website",
+  modifiedTime,
 }: {
   title: string;
   description: string;
   path: string;
   /** Off for the root layout: a canonical there would be inherited by every page. */
   canonical?: boolean;
+  /** "article" for lessons; tools and index pages are "website". */
+  type?: "website" | "article";
+  /** ISO date of the last content review, for article cards. */
+  modifiedTime?: string;
 }): Metadata {
   return {
     description,
@@ -44,8 +50,11 @@ export function pageMetadata({
       description,
       url: path,
       siteName,
-      type: path === "/" ? "website" : "article",
+      locale: "en_US",
       images: [socialImage],
+      ...(type === "article"
+        ? { type, ...(modifiedTime ? { modifiedTime } : {}) }
+        : { type }),
     },
     twitter: {
       card: "summary_large_image",
@@ -54,4 +63,9 @@ export function pageMetadata({
       images: [socialImage.url],
     },
   };
+}
+
+/** Absolute URL for structured data, which (unlike metadata) is not resolved against metadataBase. */
+export function absoluteUrl(path: string) {
+  return new URL(path, siteUrl).href;
 }

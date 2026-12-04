@@ -3944,3 +3944,147 @@ html:has(.voyage-shell[data-view="panel"]) {
     --short-top: 196px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Lesson index (/articles): a crawlable, readable list of every node.
+   --------------------------------------------------------------------------- */
+.lesson-index {
+  width: min(calc(100% - 32px), 1080px);
+  margin: 0 auto 48px;
+  border: 1px solid var(--line);
+  background: #091110;
+  color: #c9d7d4;
+}
+
+.lesson-index-header {
+  padding: clamp(20px, 4vw, 40px);
+  border-bottom: 1px solid var(--line);
+  background: #0b1514;
+}
+
+.lesson-index-header .eyebrow {
+  color: var(--signal);
+}
+
+.lesson-index-header h1 {
+  margin: 8px 0 12px;
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: clamp(1.75rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.lesson-index-header .article-summary {
+  max-width: 62ch;
+  margin: 0;
+}
+
+.lesson-index-sector {
+  padding: clamp(20px, 4vw, 32px) clamp(20px, 4vw, 40px);
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-index-sector:last-child {
+  border-bottom: 0;
+}
+
+.lesson-index-sector h2 {
+  margin: 0 0 6px;
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  text-transform: uppercase;
+}
+
+.lesson-index-sector h2 span {
+  color: var(--signal);
+  font-size: 0.8em;
+}
+
+.lesson-index-sector > p {
+  max-width: 70ch;
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.lesson-index-sector ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-index-sector li a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: 2px 12px;
+  height: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.lesson-index-sector li a:hover,
+.lesson-index-sector li a:focus-visible {
+  border-color: var(--signal);
+  background: var(--signal-soft);
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.lesson-index-order {
+  grid-row: span 2;
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.lesson-index-sector li small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.lesson-index-link {
+  margin-top: 8px;
+}
+
+.galaxy-page .universe-search .search-browse {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 0 6px;
+  background: rgba(5, 9, 9, 0.88);
+  color: #a9bebb;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.galaxy-page .universe-search .search-browse:hover,
+.galaxy-page .universe-search .search-browse:focus-visible {
+  color: var(--signal);
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+@media (min-width: 560px) and (max-height: 560px) {
+  /* Room for the lesson-index link: the input keeps its label for assistive tech. */
+  .galaxy-page .universe-search > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

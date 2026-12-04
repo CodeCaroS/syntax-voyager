@@ -6,6 +6,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import HeadingScrollSpy from "@/components/HeadingScrollSpy";
+import JsonLd from "@/components/JsonLd";
 import LanguageBridge from "@/components/LanguageBridge";
 import LessonFlightRecorder from "@/components/LessonFlightRecorder";
 import ViewNavigation from "@/components/ViewNavigation";
@@ -19,7 +20,7 @@ import {
   readingMinutes,
 } from "@/lib/content";
 import { isPseudocodeSource } from "@/lib/language-bridge";
-import { pageMetadata } from "@/lib/seo";
+import { absoluteUrl, pageMetadata, siteName } from "@/lib/seo";
 import { galaxyForOrder } from "@/lib/voyage";
 
 export const dynamicParams = false;
@@ -44,6 +45,8 @@ export async function generateMetadata({
       title: `${article.title} · Syntax Voyager`,
       description: article.summary,
       path: `/articles/${article.id}`,
+      type: "article",
+      modifiedTime: article.lastReviewed,
     }),
   };
 }
@@ -74,6 +77,46 @@ export default async function ArticlePage({
 
   return (
     <main className="article-page" id="main-content">
+      <JsonLd
+        data={{
+          "@graph": [
+            {
+              "@type": "LearningResource",
+              "@id": absoluteUrl(`/articles/${article.id}#lesson`),
+              name: article.title,
+              headline: article.title,
+              description: article.summary,
+              url: absoluteUrl(`/articles/${article.id}`),
+              inLanguage: "en",
+              learningResourceType: "Lesson",
+              educationalLevel: article.level,
+              teaches: article.learningGoal,
+              timeRequired: `PT${readingMinutes(article.body)}M`,
+              dateModified: article.lastReviewed,
+              isAccessibleForFree: true,
+              image: absoluteUrl("/og.jpg"),
+              isPartOf: { "@type": "WebSite", name: siteName, url: absoluteUrl("/") },
+              ...(article.prerequisites.length
+                ? {
+                    competencyRequired: article.prerequisites.map((id) => ({
+                      "@type": "LearningResource",
+                      name: getArticleTitle(id),
+                      url: absoluteUrl(`/articles/${id}`),
+                    })),
+                  }
+                : {}),
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: siteName, item: absoluteUrl("/") },
+                { "@type": "ListItem", position: 2, name: "Lessons", item: absoluteUrl("/articles") },
+                { "@type": "ListItem", position: 3, name: article.title },
+              ],
+            },
+          ],
+        }}
+      />
       <header className="topbar article-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
@@ -99,6 +142,9 @@ export default async function ArticlePage({
         <aside className="article-rail">
           <Link className="back-link" href="/#explore">
             ← All coordinates
+          </Link>
+          <Link className="back-link lesson-index-link" href="/articles">
+            All 50 lessons
           </Link>
           <div className="rail-index">
             <span>Node</span>
