@@ -287,7 +287,7 @@ input {
 
 .system-stats dt {
   color: var(--muted);
-  font: 9px/1 var(--font-mono);
+  font: 11px/1 var(--font-mono);
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -407,7 +407,7 @@ input {
 
 .route-list span {
   color: var(--muted);
-  font: 9px/1.3 var(--font-mono);
+  font: 11px/1.3 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -482,7 +482,7 @@ input {
   padding: 12px 14px;
   background: var(--signal);
   color: var(--ink);
-  font: 700 9px/1 var(--font-mono);
+  font: 700 11px/1 var(--font-mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -797,7 +797,7 @@ footer > p {
 .learning-goal span {
   padding-top: 3px;
   color: #536000;
-  font: 700 9px/1.3 var(--font-mono);
+  font: 700 11px/1.3 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -931,7 +931,7 @@ footer > p {
 
 .article-pagination span {
   color: #697570;
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -978,7 +978,7 @@ footer > p {
 
 .related-grid span {
   color: #63706b;
-  font: 9px/1 var(--font-mono);
+  font: 11px/1 var(--font-mono);
 }
 
 .related-grid strong {
@@ -1429,7 +1429,7 @@ footer > p {
   gap: 9px;
   align-items: center;
   color: rgba(188, 205, 199, 0.7);
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.13em;
   text-transform: uppercase;
   pointer-events: none;
@@ -1505,7 +1505,7 @@ footer > p {
 
 .galaxy-wordmark small {
   color: var(--muted);
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -1544,7 +1544,7 @@ footer > p {
   background: rgba(255, 255, 255, 0.025);
   color: var(--paper);
   cursor: pointer;
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -1639,7 +1639,7 @@ footer > p {
 
 .galaxy-page .node-profile-header {
   color: var(--signal);
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1673,7 +1673,7 @@ footer > p {
 .galaxy-page .node-profile-meta dt,
 .galaxy-page .node-connections-heading {
   color: #7f8d86;
-  font: 7px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -1681,7 +1681,7 @@ footer > p {
 .galaxy-page .node-profile-meta dd {
   overflow: hidden;
   color: var(--paper);
-  font: 9px/1.25 var(--font-mono);
+  font: 11px/1.25 var(--font-mono);
   text-overflow: ellipsis;
   text-transform: capitalize;
 }
@@ -1724,7 +1724,7 @@ footer > p {
 .galaxy-page .node-connections button > span:first-child {
   padding-top: 2px;
   color: var(--signal);
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
 }
 
 .galaxy-page .node-connections button > span:last-child {
@@ -1739,7 +1739,7 @@ footer > p {
 
 .galaxy-page .node-connections button small {
   color: #73817a;
-  font: 7px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2130,7 +2130,7 @@ footer > p {
   display: block;
   margin-bottom: 9px;
   color: var(--muted);
-  font: 9px/1 var(--font-mono);
+  font: 11px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -2177,7 +2177,7 @@ footer > p {
 
 .warp-results button span {
   color: var(--signal);
-  font: 9px/1 var(--font-mono);
+  font: 11px/1 var(--font-mono);
 }
 
 .warp-results p {
@@ -2204,7 +2204,7 @@ footer > p {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2231,7 +2231,7 @@ footer > p {
 
 .node-inspector > span {
   color: var(--signal);
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -2255,7 +2255,7 @@ footer > p {
   padding-top: 13px;
   border-top: 1px solid var(--line);
   color: var(--paper);
-  font: 9px/1 var(--font-mono);
+  font: 11px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2272,7 +2272,7 @@ footer > p {
   display: flex;
   gap: 18px;
   color: #66736f;
-  font: 8px/1 var(--font-mono);
+  font: 10px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
