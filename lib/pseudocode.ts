@@ -643,7 +643,9 @@ export function executePseudocode(source: string): ExecutionResult {
             `${name} expects ${definition.parameters.length} arguments, received ${values.length}`,
           );
         }
-        const localScope: Record<string, RuntimeValue> = { ...globals };
+        // Functions read globals through a private deep copy: SET and APPEND
+        // inside a function never leak out. Results travel back via RETURN.
+        const localScope: Record<string, RuntimeValue> = structuredClone(globals);
         definition.parameters.forEach((parameter, index) => {
           localScope[parameter] = values[index];
         });

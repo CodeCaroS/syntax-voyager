@@ -83,7 +83,7 @@ input,
 
 .view-navigation a > span {
   color: #5f7772;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .view-navigation a:hover,
@@ -1219,7 +1219,7 @@ input,
 .lesson-flight-recorder > div span,
 .lesson-flight-recorder p {
   color: #809b97;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1247,7 +1247,7 @@ input,
   background: transparent;
   color: #b8cbc7;
   cursor: pointer;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1279,7 +1279,7 @@ input,
 }
 
 .lesson-flight-recorder .mastery-action > small {
-  font-size: 7px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 
@@ -1314,12 +1314,12 @@ input,
 
 .lesson-next span {
   color: #809b97;
-  font-size: 7px;
+  font-size: 10px;
 }
 
 .lesson-next strong {
   color: var(--signal);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -1344,7 +1344,7 @@ input,
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   color: #809b97;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1372,7 +1372,7 @@ input,
 .node-task-links a > span,
 .node-task-links a > small {
   color: #718985;
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1678,7 +1678,7 @@ input,
   grid-column: 1 / -1;
   margin: 0;
   color: var(--signal);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.14em;
 }
 
@@ -1964,7 +1964,7 @@ input,
   margin: 0;
   padding: 8px 0;
   border: 0;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .galaxy-manifest .sector-manifest li[data-complete="true"] > span,
@@ -3475,7 +3475,7 @@ input,
 
 .ai-transparency-notice summary small {
   color: #9fb3af;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.08em;
 }
 

@@ -19,6 +19,7 @@ import {
   readingMinutes,
 } from "@/lib/content";
 import { isPseudocodeSource } from "@/lib/language-bridge";
+import { pageMetadata } from "@/lib/seo";
 import { galaxyForOrder } from "@/lib/voyage";
 
 export const dynamicParams = false;
@@ -37,7 +38,14 @@ export async function generateMetadata({
   // Throwing here (not only in the page) lets the server answer with a real
   // 404 status before any HTML has been streamed.
   if (!article) notFound();
-  return { title: article.title, description: article.summary };
+  return {
+    title: article.title,
+    ...pageMetadata({
+      title: `${article.title} · Syntax Voyager`,
+      description: article.summary,
+      path: `/articles/${article.id}`,
+    }),
+  };
 }
 
 export default async function ArticlePage({

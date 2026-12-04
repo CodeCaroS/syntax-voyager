@@ -286,3 +286,23 @@ test("step snapshots keep the list state of their own step", () => {
   const lengths = result.frames.map((frame) => frame.variables.scores.length);
   assert.deepEqual(lengths, [0, 1, 2]);
 });
+
+test("functions cannot silently change globals", () => {
+  const result = executePseudocode(
+    [
+      "SET count TO 1",
+      "SET log TO []",
+      "FUNCTION touch()",
+      "    SET count TO 99",
+      '    APPEND "inside" TO log',
+      "    RETURN count",
+      "END FUNCTION",
+      "SET seen TO touch()",
+      "DISPLAY count",
+      "DISPLAY seen",
+      "DISPLAY log",
+    ].join("\n"),
+  );
+  assert.equal(result.error, undefined);
+  assert.deepEqual(result.output, ["1", "99", "[]"]);
+});

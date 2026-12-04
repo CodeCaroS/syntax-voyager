@@ -320,7 +320,7 @@ input {
   display: flex;
   justify-content: space-between;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .route-orbit {
@@ -532,7 +532,7 @@ input {
   gap: 6px;
   align-items: center;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .node-status span {
@@ -563,7 +563,7 @@ input {
   margin-top: auto;
   padding-top: 34px;
   color: #7f8a84;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .node-arrow {
@@ -690,7 +690,7 @@ footer > p {
 
 .rail-index span {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .rail-index strong {
@@ -781,7 +781,7 @@ footer > p {
   padding-top: 20px;
   border-top: 1px solid var(--line-dark);
   color: #66736f;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .learning-goal {

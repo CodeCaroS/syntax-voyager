@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import MissionControl from "@/app/components/MissionControl";
 import { articles } from "@/lib/content";
+import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Mission Control",
-  description:
-    "Choose a Syntax Voyager learning route, track mastery, and run expedition campaigns.",
+  ...pageMetadata({
+    title: "Mission Control · Syntax Voyager",
+    description:
+      "Choose a Syntax Voyager learning route, track mastery, and run expedition campaigns.",
+    path: "/mission-control",
+  }),
 };
 
 export default function MissionControlPage() {

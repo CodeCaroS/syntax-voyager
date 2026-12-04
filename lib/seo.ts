@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+
+/**
+ * Canonical origin for absolute URLs. Deriving it from request headers would
+ * let a spoofed Host / X-Forwarded-Host inject foreign links into cacheable
+ * HTML, so it is fixed per deployment.
+ */
+export const siteUrl = new URL(
+  process.env.SITE_URL ?? "https://syntax-voyager.vercel.app",
+);
+
+export const siteName = "Syntax Voyager";
+
+const socialImage = {
+  url: "/og.png",
+  width: 1736,
+  height: 907,
+  alt: "Syntax Voyager: Connected Software Knowledge",
+};
+
+/**
+ * Page-specific canonical URL plus Open Graph and Twitter cards. Next merges
+ * metadata shallowly, so a page that sets `openGraph` must repeat the image;
+ * building every card here keeps link previews complete on every route.
+ */
+export function pageMetadata({
+  title,
+  description,
+  path,
+  canonical = true,
+}: {
+  title: string;
+  description: string;
+  path: string;
+  /** Off for the root layout: a canonical there would be inherited by every page. */
+  canonical?: boolean;
+}): Metadata {
+  return {
+    description,
+    ...(canonical ? { alternates: { canonical: path } } : {}),
+    openGraph: {
+      title,
+      description,
+      url: path,
+      siteName,
+      type: path === "/" ? "website" : "article",
+      images: [socialImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [socialImage.url],
+    },
+  };
+}
