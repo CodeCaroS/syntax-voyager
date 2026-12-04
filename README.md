@@ -1,47 +1,203 @@
 # Syntax Voyager
 
-An accessible space-themed learning system for connected programming and
-software-engineering knowledge, created with assistance from generative AI.
+**Learn programming as a map, not a list.** Syntax Voyager turns 50 connected
+programming and software-engineering lessons into an explorable galaxy. You read a
+lesson, prove the concept in a step-by-step pseudocode simulator, and unlock
+the next sector of the map.
 
-![Syntax Voyager galaxy interface](public/og.png)
+[![CI](https://github.com/CodeCaroS/syntax-voyager/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeCaroS/syntax-voyager/actions/workflows/ci.yml)
+![Node 24](https://img.shields.io/badge/node-24.x-339933)
+![No account needed](https://img.shields.io/badge/account-not%20needed-0b7285)
 
-## What is implemented
+**[Open the live app →](https://syntax-voyager.vercel.app)**
 
-- a cinematic, keyboard-accessible 50-node knowledge galaxy;
-- five navigable knowledge sectors using the existing article graph;
-- five outcome-based personal flight plans;
-- device-local lesson visits, mastery signals, and resumable progress;
-- four guided expedition campaigns;
-- an editable pseudocode flight simulator with step traces, state, output,
-  function call stacks, loop protection, and automatic mission checks;
-- language bridges that translate lesson pseudocode into TypeScript, Python,
-  and Java views;
-- readable article routes with prerequisites, related coordinates, and an
-  on-page heading navigator.
+![The Syntax Voyager knowledge galaxy](public/og.png)
 
-Progress stays in the current browser. The app does not require an account,
-database, AI service, or remote code runner.
+No sign-up, no tracking, no AI at runtime. Your progress stays in your browser.
 
-## Technology
+---
 
-- React 19 and Vinext 1.x on Vite;
-- TypeScript and Markdown content;
-- Three.js for the knowledge galaxy;
-- Nitro on Vercel for deployment;
-- Node's test runner and Playwright for verification.
+## Contents
+
+- [How learning works](#how-learning-works)
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Scripts](#scripts)
+- [How it is built](#how-it-is-built)
+- [Writing lessons](#writing-lessons)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
+- [Privacy, accessibility, and AI transparency](#privacy-accessibility-and-ai-transparency)
+- [Project status](#project-status)
+
+## How learning works
+
+1. **Explore.** Every lesson is a star. Lines between stars show which
+   concepts build on each other.
+2. **Read.** Each lesson has a goal, worked pseudocode examples, exercises,
+   and links to its prerequisites.
+3. **Simulate.** Run the lesson's program one instruction at a time and watch
+   variables, output and the call stack change.
+4. **Unlock.** Master a sector's lessons, answer its black-hole checkpoint,
+   and the next sector comes online.
+
+Here is the kind of program you step through in the simulator:
+
+```text
+SET fuel TO 40
+SET burn TO 15
+
+WHILE fuel IS AT LEAST burn
+    SET fuel TO fuel - burn
+    DISPLAY "Burn complete, fuel left: " + fuel
+END WHILE
+```
+
+## Features
+
+| Area | What you get |
+| --- | --- |
+| **Knowledge galaxy** | 50 lessons in 5 sectors: Origin sector, Systems frontier, Algorithm belt, Reliability expanse, Engineering outpost. Drag, zoom, search, or move with the keyboard. |
+| **Lessons** | Prerequisites, related lessons, an on-page heading navigator, and exercises with hidden solutions. |
+| **Language bridge** | Shows lesson pseudocode next to TypeScript, Python, Java, and PHP. |
+| **Flight simulator** | 15 missions with an editable program, step-by-step trace, variables, output, call stack, loop protection, and automatic checks. |
+| **Mission Control** | 5 learning routes (from *Cadet launch* to *Engineering officer*), 4 guided expeditions, and progress across all sectors. |
+| **Sector gates** | 4 black-hole checkpoints. You unlock the next sector by finishing the current one and answering a concept question. |
+
+## Quick start
+
+Requires **Node.js 24**.
+
+```bash
+git clone https://github.com/CodeCaroS/syntax-voyager.git
+cd syntax-voyager
+npm install
+npm run dev
+```
+
+Open the URL that the dev server prints. Lesson content is regenerated from
+`content/*.md` every time `dev`, `build`, or `typecheck` starts.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Builds the content, then starts the Vite dev server with hot reload. |
+| `npm run build` | Builds the content, then the production server into `.output/`. |
+| `npm start` | Serves the production build (`PORT` and `HOST` are honoured). |
+| `npm test` | Builds, then runs the unit, interpreter, config, and server-render tests. |
+| `npm run test:e2e` | Runs the Playwright suite in Chromium against the production build. |
+| `npm run lint` | Runs ESLint. |
+| `npm run typecheck` | Builds the content, then runs `tsc --noEmit`. |
+| `npm run content:build` | Validates every lesson and writes `app/generated-content.json`. |
+
+## How it is built
+
+- **React 19 and [vinext](https://github.com/cloudflare/vinext) 1.x on Vite.**
+  vinext provides the Next.js App Router API on Vite.
+- **[Nitro](https://nitro.build)** packages the server for Vercel. Locally it
+  builds a Node server.
+- **Canvas 2D** draws the galaxy. **three.js** renders only the black-hole gate
+  and is loaded when the gate first appears.
+- **Markdown** lessons are validated at build time and rendered with
+  `react-markdown`. Their HTML is sanitized.
+
+```text
+content/                 Lessons (Markdown + front matter) and their contracts
+scripts/
+  generate-content.mjs   Validates lessons and the prerequisite graph
+app/
+  components/            Galaxy, gate, simulator, Mission Control, progress hook
+  articles/[id]/         Lesson pages
+  lab/                   Flight simulator
+  mission-control/       Routes, expeditions, progress
+lib/
+  voyage.ts              Sectors, gates, routes, expeditions, missions, unlock rules
+  pseudocode.ts          Bounded pseudocode interpreter (400-step limit)
+  language-bridge.ts     Pseudocode to TypeScript, Python, Java, PHP
+  seo.ts                 Canonical URLs and link-preview metadata
+tests/                   Node tests and the Playwright suite (tests/e2e)
+```
+
+Lesson front matter is the single source of truth for ordering, prerequisites,
+and graph edges. Routes, sectors, and missions reference lessons by ID and
+never copy their content.
+
+## Writing lessons
+
+1. Add `content/<id>.md` with the front matter described in the
+   [content contract](content/CONTENT_CONTRACT.md).
+2. Write examples in the notation from the
+   [pseudocode guide](content/PSEUDOCODE_GUIDE.md), inside ` ```text ` fences.
+3. Run `npm run content:build`. It fails with a clear message when an ID,
+   prerequisite, relation, or order is wrong.
+
+Lessons start as `status: draft`, which the app labels *Draft · sources
+pending review*. To set `status: published`, a lesson needs at least one
+entry in `sources`. The build enforces this rule.
+
+## Testing
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+- **`npm test`** starts the real production server and checks the rendered
+  HTML, status codes, and metadata. It also runs every bundled simulator
+  mission through the interpreter.
+- **`npm run test:e2e`** follows complete learning journeys in Chromium:
+  missions, gates, mastery, storage reset, and responsive layouts from small
+  phones to laptops.
+
+GitHub Actions runs all four checks on every push.
+
+## Deployment
+
+The app deploys to **Vercel** with no extra configuration. `vercel.json` runs
+`npm run build`, and Nitro detects Vercel and writes its Build Output API.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SITE_URL` | `https://syntax-voyager.vercel.app` | Origin used for canonical URLs and link-preview images. |
+
+> [!NOTE]
+> `nitro` is pinned to `3.0.260610-beta`. Version `3.0.261103-rc` answers
+> unknown lessons with HTTP 200 instead of 404. Before you upgrade it, check
+> that `/articles/<unknown>` still returns 404. A test in
+> `tests/vercel-config.test.mjs` guards the pin.
+
+## Troubleshooting
+
+**`EPERM` on Windows inside OneDrive.** Run the script through the
+mapped-drive helper:
+
+```powershell
+.\scripts\run-node-safe.ps1 -NpmScript test
+```
+
+**`Filename too long` on Windows during clone or install.** The project path is
+too long. Clone it into a short folder such as `C:\src\syntax-voyager`, or
+enable long paths with `git config --global core.longpaths true`.
+
+**Playwright cannot find a browser.** Run
+`npx playwright install --with-deps chromium` once.
 
 ## Privacy, accessibility, and AI transparency
 
-- Learning progress is stored only in the current browser's `localStorage`.
-- Core navigation and learning flows are keyboard accessible and support
-  reduced-motion preferences.
-- Generative AI tools assisted with the development of this project and may
-  have contributed to its code, copy, and educational content.
-- Published lessons and simulations are fixed application content. The running
-  app does not use AI to interact with learners, generate responses, profile
-  users, or make automated decisions.
+- **Privacy.** Progress is stored only in this browser's `localStorage`. If
+  storage is full or blocked, progress lasts for the current page only. There
+  are no accounts, analytics, or remote code runners.
+- **Accessibility.** Every learning flow works with the keyboard and honours
+  reduced-motion settings. Lighthouse scores the galaxy page 100 for accessibility.
+- **AI.** Generative AI tools assisted with the code, copy, and lesson content.
+  The running app does not include or call an AI model.
 
-### EU AI Act context
+<details>
+<summary><strong>EU AI Act context</strong> (voluntary transparency disclosure)</summary>
 
 **Voluntary transparency disclosure:** This project was created with assistance
 from AI-based development tools. Human review remains necessary, and the
@@ -79,68 +235,15 @@ staged exceptions. Check the official sources for later changes:
 - [Article 50 — transparency obligations](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50)
 - [European Commission overview and application timeline](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai)
 
-## Development
+</details>
 
-Requires Node.js `24.x`.
+## Project status
 
-```bash
-npm install
-npm run dev
-```
-
-Useful checks:
-
-```bash
-npm run build
-npm run lint
-npm run typecheck
-npm test
-npm run test:e2e
-```
-
-`npm run build` produces the Nitro server in `.output/`; `npm start` serves it
-locally. On Vercel the same build emits the Build Output API automatically.
-
-Every push runs lint, typecheck, unit/render tests, and the Chromium
-end-to-end suite in GitHub Actions.
-
-On Windows, if Node reports `EPERM` while resolving the OneDrive root, run the
-same check through the included mapped-drive helper:
-
-```powershell
-.\scripts\run-node-safe.ps1 -NpmScript test
-```
-
-`npm run content:build` validates every Markdown article and regenerates the
-application content bundle.
-
-## Project shape
-
-- `content/` — articles and the pseudocode/content contracts;
-- `scripts/generate-content.mjs` — content and graph validation;
-- `app/` — the galaxy, articles, Mission Control, and Simulation Deck;
-- `lib/voyage.ts` — galaxies, flight plans, expeditions, and lab missions;
-- `lib/pseudocode.ts` — the bounded educational pseudocode runtime;
-- `lib/language-bridge.ts` — lesson example translations;
-- `tests/` — rendered-route and learning-engine verification.
-
-The app keeps one source of truth for article content and graph relationships.
-Learning routes and sectors reuse those coordinates instead of introducing a
-second content model.
-
-## Contributions
-
-This repository does not accept external contributions or pull requests.
-
-Project background lives in the [project plan](docs/project-plan.md) and the
-[beginner usability study](docs/usability-study.md).
-
-## Security
-
-Please follow [SECURITY.md](SECURITY.md) and do not disclose vulnerability
-details in a public issue.
-
-## License
-
-No open-source license has been selected yet. Until a `LICENSE` file is added,
-all rights are reserved by the copyright holder.
+- **Contributions.** This repository does not accept external contributions
+  or pull requests.
+- **Background.** See the [project plan](docs/project-plan.md) and the
+  [beginner usability study](docs/usability-study.md).
+- **Security.** Report vulnerabilities as described in
+  [SECURITY.md](SECURITY.md), not in a public issue.
+- **License.** No open-source license has been chosen yet. Until a `LICENSE`
+  file is added, all rights are reserved by the copyright holder.
