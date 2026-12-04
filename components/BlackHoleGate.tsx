@@ -309,7 +309,10 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
     camera.lookAt(0, 0, 0);
 
     renderer.setClearColor(0x000000, 0);
-    renderer.outputEncoding = THREE.sRGBEncoding;
+    // The shaders are raw and do their own colour maths, so colours must reach
+    // them unconverted, as they did before three r152 enabled colour management.
+    THREE.ColorManagement.enabled = false;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
 
     const innerColor = new THREE.Color("#8fae3d");
@@ -360,6 +363,9 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       "aRandom",
       new THREE.BufferAttribute(particleRandomness, 1),
     );
+    // "position" holds one orbit phase per particle, not xyz, so three cannot
+    // derive bounds from it; the shader keeps every particle near the origin.
+    particleGeometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 10);
     const particleMaterial = new THREE.RawShaderMaterial({
       blending: THREE.AdditiveBlending,
       depthTest: false,
