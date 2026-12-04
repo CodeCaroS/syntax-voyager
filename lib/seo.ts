@@ -12,9 +12,10 @@ export const siteUrl = new URL(
 export const siteName = "Syntax Voyager";
 
 const socialImage = {
-  url: "/og.png",
-  width: 1736,
-  height: 907,
+  url: "/og.jpg",
+  width: 1200,
+  height: 630,
+  type: "image/jpeg",
   alt: "Syntax Voyager: Connected Software Knowledge",
 };
 

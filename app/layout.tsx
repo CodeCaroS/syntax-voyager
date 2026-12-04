@@ -48,7 +48,13 @@ export const metadata: Metadata = {
     default: "Syntax Voyager | Connected software knowledge",
     template: "%s · Syntax Voyager",
   },
-  icons: { icon: "/og.png" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   ...pageMetadata({ title: siteName, description, path: "/", canonical: false }),
 };
 

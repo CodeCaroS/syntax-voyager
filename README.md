@@ -11,7 +11,7 @@ the next sector of the map.
 
 **[Open the live app →](https://syntax-voyager.vercel.app)**
 
-![The Syntax Voyager knowledge galaxy](public/og.png)
+![Syntax Voyager: 5 knowledge galaxies, flight plans, pseudocode simulator](public/og.jpg)
 
 No sign-up, no tracking, no AI at runtime. Your progress stays in your browser.
 
