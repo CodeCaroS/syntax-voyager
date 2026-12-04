@@ -6,9 +6,11 @@ prerequisites, and graph edges.
 
 ## Article files
 
-- Articles live directly in `content/`.
+- Articles live in `content/lessons/`.
 - The filename is `<id>.md`.
-- Supporting documents without front matter are not articles.
+- Authoring guides such as this contract and the
+  [pseudocode guide](pseudocode-guide.md) live in `docs/`.
+- Files without front matter are skipped by the content build.
 - Every article begins and ends its front matter with `---`.
 - Article bodies use GitHub-flavored Markdown.
 - Pseudocode fences use `text`; executable language fences are not used in the

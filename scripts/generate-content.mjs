@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const contentDirectory = path.join(root, "content");
-const outputFile = path.join(root, "app", "generated-content.json");
+const contentDirectory = path.join(root, "content", "lessons");
+const outputFile = path.join(root, "lib", "generated", "content.json");
 const allowedRelations = new Set([
   "requires",
   "builds-on",
@@ -232,6 +232,7 @@ articles.sort((left, right) => {
   return systemOrder || left.order - right.order;
 });
 
+await fs.mkdir(path.dirname(outputFile), { recursive: true });
 await fs.writeFile(outputFile, `${JSON.stringify(articles, null, 2)}\n`);
 const drafts = articles.filter((article) => article.status === "draft").length;
 console.log(

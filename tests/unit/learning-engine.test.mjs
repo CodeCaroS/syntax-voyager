@@ -5,11 +5,11 @@ import {
   bridgeLanguages,
   isPseudocodeSource,
   translatePseudocode,
-} from "../lib/language-bridge.ts";
+} from "../../lib/language-bridge.ts";
 import {
   executePseudocode,
   outputMatches,
-} from "../lib/pseudocode.ts";
+} from "../../lib/pseudocode.ts";
 import {
   expeditions,
   flightPlans,
@@ -27,10 +27,10 @@ import {
   nodeTaskProgress,
   nodeTasksForArticle,
   planetOrbitAngle,
-} from "../lib/voyage.ts";
+} from "../../lib/voyage.ts";
 
 const articles = JSON.parse(
-  await readFile(new URL("../app/generated-content.json", import.meta.url)),
+  await readFile(new URL("../../lib/generated/content.json", import.meta.url)),
 );
 const articleIds = new Set(articles.map((article) => article.id));
 const labChallengeIds = new Set(

@@ -47,7 +47,7 @@ next-env.d.ts
 /.wrangler/
 /output/
 /work/
-/app/generated-content.json
+/lib/generated/
 
 # nitro build output
 /.output/

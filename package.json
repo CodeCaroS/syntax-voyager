@@ -11,7 +11,7 @@
     "dev": "npm run content:build && vinext dev",
     "build": "npm run content:build && vite build",
     "start": "node .output/server/index.mjs",
-    "test": "npm run build && node --experimental-strip-types --test tests/rendered-html.test.mjs tests/learning-engine.test.mjs tests/playwright-config.test.mjs tests/vercel-config.test.mjs",
+    "test": "npm run build && node --experimental-strip-types --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
     "test:e2e": "playwright test",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern .vercel --ignore-pattern .output",
     "typecheck": "npm run content:build && tsc --noEmit"
