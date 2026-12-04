@@ -775,10 +775,10 @@ test("all galaxy gates validate a wrong answer before unlocking the next sector"
       )
       .check();
     await submit.click();
-    await expect(page.getByRole("alert")).toContainText("Signal rejected");
+    await expect(page.locator(".galaxy-gate-dialog").getByRole("alert")).toContainText("Signal rejected");
 
     await page.getByLabel(gate.correctAnswer).check();
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.locator(".galaxy-gate-dialog").getByRole("alert")).toHaveCount(0);
     await submit.click();
     await expect(page.getByLabel("Visit galaxy").locator("option")).toHaveCount(
       index + 2,

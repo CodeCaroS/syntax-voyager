@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import HeadingScrollSpy from "@/app/components/HeadingScrollSpy";
 import LanguageBridge from "@/app/components/LanguageBridge";
@@ -33,9 +34,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const article = getArticle(id);
-  return article
-    ? { title: article.title, description: article.summary }
-    : { title: "Coordinate not found" };
+  // Throwing here (not only in the page) lets the server answer with a real
+  // 404 status before any HTML has been streamed.
+  if (!article) notFound();
+  return { title: article.title, description: article.summary };
 }
 
 export default async function ArticlePage({
@@ -124,6 +126,11 @@ export default async function ArticlePage({
               <span>{article.level}</span>
               <span>{readingMinutes(article.body)} min read</span>
               <span>Reviewed {article.lastReviewed}</span>
+              {article.status === "draft" ? (
+                <span className="article-status">
+                  Draft · sources pending review
+                </span>
+              ) : null}
             </div>
             <div className="learning-goal">
               <span>Lesson objective</span>
@@ -145,7 +152,9 @@ export default async function ArticlePage({
           <div className="article-content">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeRaw]}
+              // Content is first-party, but sanitize anyway so a stray
+              // <script> or on* handler in Markdown can never reach the DOM.
+              rehypePlugins={[rehypeRaw, rehypeSanitize]}
               components={{
                 h2: ({ children }) => (
                   <h2 id={headingId(String(children))}>{children}</h2>

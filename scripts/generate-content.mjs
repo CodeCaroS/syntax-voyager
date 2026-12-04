@@ -233,4 +233,7 @@ articles.sort((left, right) => {
 });
 
 await fs.writeFile(outputFile, `${JSON.stringify(articles, null, 2)}\n`);
-console.log(`Generated ${articles.length} validated articles.`);
+const drafts = articles.filter((article) => article.status === "draft").length;
+console.log(
+  `Generated ${articles.length} validated articles (${drafts} draft, ${articles.length - drafts} published).`,
+);

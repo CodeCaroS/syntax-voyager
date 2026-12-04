@@ -110,17 +110,40 @@ export const galaxyGates: GalaxyGate[] = [
   },
 ];
 
+export function unique<T>(values: readonly T[]): T[] {
+  return [...new Set(values)];
+}
+
+/** Index of the first gate not yet passed, or -1 when every gate is open. */
+export function firstLockedGateIndex(passedGalaxyGates: readonly GalaxyId[]) {
+  return galaxyGates.findIndex(
+    (gate) => !passedGalaxyGates.includes(gate.galaxyId),
+  );
+}
+
 export function isGalaxyUnlocked(
   galaxyId: GalaxyId,
   passedGalaxyGates: readonly GalaxyId[],
 ) {
   const galaxyIndex = galaxies.findIndex((galaxy) => galaxy.id === galaxyId);
-  const firstLockedGate = galaxyGates.findIndex(
-    (gate) => !passedGalaxyGates.includes(gate.galaxyId),
-  );
+  const firstLockedGate = firstLockedGateIndex(passedGalaxyGates);
   return (
     galaxyIndex >= 0 &&
     (firstLockedGate < 0 || galaxyIndex <= firstLockedGate)
+  );
+}
+
+/** IDs of every article whose galaxy the learner has reached. */
+export function unlockedArticleIds(
+  articles: readonly { id: string; order: number }[],
+  passedGalaxyGates: readonly GalaxyId[],
+) {
+  return new Set(
+    articles
+      .filter((article) =>
+        isGalaxyUnlocked(galaxyForOrder(article.order).id, passedGalaxyGates),
+      )
+      .map((article) => article.id),
   );
 }
 

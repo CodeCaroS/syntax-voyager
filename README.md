@@ -24,10 +24,10 @@ database, AI service, or remote code runner.
 
 ## Technology
 
-- React 19 and Vinext on Vite;
+- React 19 and Vinext 1.x on Vite;
 - TypeScript and Markdown content;
 - Three.js for the knowledge galaxy;
-- Cloudflare Workers for deployment;
+- Nitro on Vercel for deployment;
 - Node's test runner and Playwright for verification.
 
 ## Privacy, accessibility, and AI transparency
@@ -93,12 +93,16 @@ Useful checks:
 ```bash
 npm run build
 npm run lint
+npm run typecheck
 npm test
 npm run test:e2e
 ```
 
-Every push runs lint, unit/render tests, and the Chromium end-to-end suite in
-GitHub Actions.
+`npm run build` produces the Nitro server in `.output/`; `npm start` serves it
+locally. On Vercel the same build emits the Build Output API automatically.
+
+Every push runs lint, typecheck, unit/render tests, and the Chromium
+end-to-end suite in GitHub Actions.
 
 On Windows, if Node reports `EPERM` while resolving the OneDrive root, run the
 same check through the included mapped-drive helper:

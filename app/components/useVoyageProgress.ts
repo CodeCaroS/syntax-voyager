@@ -56,15 +56,45 @@ function normalizeProgress(value: Partial<VoyageProgress>): VoyageProgress {
   };
 }
 
+// The parsed log is cached by its raw JSON so unchanged storage keeps the same
+// object identity. Consumers memoize on these arrays; fresh copies on every
+// sync would rebuild the galaxy canvas after each progress event.
+let cachedRaw: string | null = null;
+let cachedProgress: VoyageProgress = emptyVoyageProgress;
+// Set once storage rejects a write (full quota, private mode, policy). Progress
+// then lives in memory for this page instead of crashing the learning flow.
+let memoryOnly = false;
+
 function readProgress() {
+  if (memoryOnly) return cachedProgress;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored
+    if (stored === cachedRaw) return cachedProgress;
+    cachedRaw = stored;
+    cachedProgress = stored
       ? normalizeProgress(JSON.parse(stored) as Partial<VoyageProgress>)
       : emptyVoyageProgress;
+    return cachedProgress;
   } catch {
     return emptyVoyageProgress;
   }
+}
+
+/** Persists progress; returns false when nothing changed. */
+function writeProgress(next: VoyageProgress | null) {
+  const raw = next ? JSON.stringify(next) : null;
+  if (raw === cachedRaw) return false;
+  cachedRaw = raw;
+  cachedProgress = next ?? emptyVoyageProgress;
+  if (!memoryOnly) {
+    try {
+      if (raw) window.localStorage.setItem(STORAGE_KEY, raw);
+      else window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      memoryOnly = true;
+    }
+  }
+  return true;
 }
 
 export function useVoyageProgress() {
@@ -87,8 +117,11 @@ export function useVoyageProgress() {
 
   const updateProgress = useCallback(
     (update: (current: VoyageProgress) => VoyageProgress) => {
-      const next = normalizeProgress(update(readProgress()));
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      const current = readProgress();
+      const updated = update(current);
+      if (updated === current) return;
+      const next = normalizeProgress(updated);
+      if (!writeProgress(next)) return;
       setProgressState(next);
       window.dispatchEvent(new Event(PROGRESS_EVENT));
     },
@@ -96,7 +129,7 @@ export function useVoyageProgress() {
   );
 
   const resetProgress = useCallback(() => {
-    window.localStorage.removeItem(STORAGE_KEY);
+    if (!writeProgress(null)) return;
     setProgressState(emptyVoyageProgress);
     window.dispatchEvent(new Event(PROGRESS_EVENT));
   }, []);

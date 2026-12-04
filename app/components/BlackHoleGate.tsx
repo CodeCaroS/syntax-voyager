@@ -455,8 +455,14 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       particleMaterial.uniforms.uViewHeight.value = pixelHeight;
     };
 
+    const reducedMotionQuery = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    );
+
     const draw = (frameTime: number) => {
-      const time = frameTime * 0.001;
+      // Reduced motion: the camera still follows the galaxy view, but the
+      // accretion disc and particles stop swirling.
+      const time = reducedMotionQuery.matches ? 0 : frameTime * 0.001;
       const galaxyView = view.current;
       const pitch = 0.28 + (galaxyView.rotationX + 0.12) * 0.7;
       const zoomDistance =
@@ -506,17 +512,41 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       animationFrame = window.requestAnimationFrame(animate);
     };
 
+    // Three render passes per frame are expensive. Only animate while the
+    // canvas is on screen (not hidden, not the starmap underlay) and the tab
+    // is visible.
+    let onScreen = false;
+    const syncLoop = () => {
+      const shouldRun = onScreen && document.visibilityState === "visible";
+      if (shouldRun && animationFrame === 0) {
+        animationFrame = window.requestAnimationFrame(animate);
+      } else if (!shouldRun && animationFrame !== 0) {
+        window.cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+      }
+    };
+
     resize();
     draw(0);
     canvas.dataset.ready = "true";
 
-    const resizeObserver = new ResizeObserver(resize);
+    const resizeObserver = new ResizeObserver(() => {
+      resize();
+      if (animationFrame === 0) draw(performance.now());
+    });
     resizeObserver.observe(canvas);
-    animationFrame = window.requestAnimationFrame(animate);
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      syncLoop();
+    });
+    intersectionObserver.observe(canvas);
+    document.addEventListener("visibilitychange", syncLoop);
 
     return () => {
       window.cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", syncLoop);
       delete canvas.dataset.ready;
       discGeometry.dispose();
       discMaterial.dispose();
@@ -531,6 +561,9 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       spaceTarget.dispose();
       distortionTarget.dispose();
       renderer.dispose();
+      // Release the WebGL context now instead of at garbage collection, so
+      // StrictMode remounts and HMR do not pile up live contexts.
+      renderer.forceContextLoss();
     };
   }, [view]);
 

@@ -5,8 +5,9 @@ import { useEffect } from "react";
 import {
   flightPlans,
   galaxyForOrder,
+  unique,
+  unlockedArticleIds,
   getMissionStepContext,
-  isGalaxyUnlocked,
   missionStepHref,
   missionStepTargetId,
   missionStepType,
@@ -17,10 +18,6 @@ import {
   nodeTasksForArticle,
 } from "@/lib/voyage";
 import { useVoyageProgress } from "./useVoyageProgress";
-
-function unique(values: string[]) {
-  return [...new Set(values)];
-}
 
 export default function LessonFlightRecorder({
   articleId,
@@ -41,21 +38,15 @@ export default function LessonFlightRecorder({
   const activePlan =
     flightPlans.find((plan) => plan.id === progress.activePlanId) ??
     flightPlans[0];
-  const unlockedArticleIds = new Set(
-    routeArticles
-      .filter((article) =>
-        isGalaxyUnlocked(
-          galaxyForOrder(article.order).id,
-          progress.passedGalaxyGates,
-        ),
-      )
-      .map((article) => article.id),
+  const unlockedIds = unlockedArticleIds(
+    routeArticles,
+    progress.passedGalaxyGates,
   );
   const nextArticleId = nextArticleIdForPlan(
     activePlan.id,
     progress.masteredArticleIds,
     articleId,
-    unlockedArticleIds,
+    unlockedIds,
   );
   const nextArticle = routeArticles.find(
     (article) => article.id === nextArticleId,

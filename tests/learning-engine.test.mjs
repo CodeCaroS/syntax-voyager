@@ -269,3 +269,20 @@ test("the language bridge produces all five views", () => {
   }
   assert.ok(translatedExamples > 0);
 });
+
+test("pseudocode keywords inside quoted text stay literal", () => {
+  const result = executePseudocode(
+    'SET hero TO "Tom AND Jerry OR NOT TRUE"\nDISPLAY hero\nDISPLAY TRUE AND NOT FALSE',
+  );
+  assert.equal(result.error, undefined);
+  assert.deepEqual(result.output, ["Tom AND Jerry OR NOT TRUE", "true"]);
+});
+
+test("step snapshots keep the list state of their own step", () => {
+  const result = executePseudocode(
+    "SET scores TO []\nAPPEND 10 TO scores\nAPPEND 20 TO scores",
+  );
+  assert.equal(result.error, undefined);
+  const lengths = result.frames.map((frame) => frame.variables.scores.length);
+  assert.deepEqual(lengths, [0, 1, 2]);
+});
