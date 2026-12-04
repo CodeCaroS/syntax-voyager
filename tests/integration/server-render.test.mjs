@@ -26,7 +26,7 @@ before(async () => {
   origin = `http://127.0.0.1:${port}`;
   server = spawn(
     process.execPath,
-    [fileURLToPath(new URL("../.output/server/index.mjs", import.meta.url))],
+    [fileURLToPath(new URL("../../.output/server/index.mjs", import.meta.url))],
     {
       env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
       stdio: "ignore",

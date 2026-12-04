@@ -77,7 +77,7 @@ npm run dev
 ```
 
 Open the URL that the dev server prints. Lesson content is regenerated from
-`content/*.md` every time `dev`, `build`, or `typecheck` starts.
+`content/lessons/*.md` every time `dev`, `build`, or `typecheck` starts.
 
 ## Scripts
 
@@ -90,7 +90,7 @@ Open the URL that the dev server prints. Lesson content is regenerated from
 | `npm run test:e2e` | Runs the Playwright suite in Chromium against the production build. |
 | `npm run lint` | Runs ESLint. |
 | `npm run typecheck` | Builds the content, then runs `tsc --noEmit`. |
-| `npm run content:build` | Validates every lesson and writes `app/generated-content.json`. |
+| `npm run content:build` | Validates every lesson and writes `lib/generated/content.json`. |
 
 ## How it is built
 
@@ -104,20 +104,30 @@ Open the URL that the dev server prints. Lesson content is regenerated from
   `react-markdown`. Their HTML is sanitized.
 
 ```text
-content/                 Lessons (Markdown + front matter) and their contracts
-scripts/
-  generate-content.mjs   Validates lessons and the prerequisite graph
-app/
-  components/            Galaxy, gate, simulator, Mission Control, progress hook
-  articles/[id]/         Lesson pages
-  lab/                   Flight simulator
-  mission-control/       Routes, expeditions, progress
+app/                     Routes only (App Router)
+  articles/[id]/           Lesson pages
+  lab/                     Flight simulator
+  mission-control/         Routes, expeditions, progress
+  layout.tsx, page.tsx     Shell, metadata, galaxy home
+  not-found.tsx            404 page
+components/              UI: galaxy, black-hole gate, simulator, Mission Control
+hooks/                   useVoyageProgress (browser-local progress)
 lib/
-  voyage.ts              Sectors, gates, routes, expeditions, missions, unlock rules
-  pseudocode.ts          Bounded pseudocode interpreter (400-step limit)
-  language-bridge.ts     Pseudocode to TypeScript, Python, Java, PHP
-  seo.ts                 Canonical URLs and link-preview metadata
-tests/                   Node tests and the Playwright suite (tests/e2e)
+  voyage.ts                Sectors, gates, routes, expeditions, missions, unlock rules
+  pseudocode.ts            Bounded pseudocode interpreter (400-step limit)
+  language-bridge.ts       Pseudocode to TypeScript, Python, Java, PHP
+  content.ts               Typed access to the generated lesson bundle
+  seo.ts                   Canonical URLs and link-preview metadata
+  generated/               Build output of content:build (git-ignored)
+styles/                  Global and spacecraft theme CSS
+content/lessons/         The 50 lessons (Markdown + front matter)
+docs/                    Content contract, pseudocode guide, policies, plans
+scripts/                 Content build and Windows helper
+tests/
+  unit/                    Interpreter, learning rules, config guards
+  integration/             Real production server: HTML, status codes, metadata
+  e2e/                     Playwright learning journeys
+public/                  Static assets
 ```
 
 Lesson front matter is the single source of truth for ordering, prerequisites,
@@ -126,10 +136,10 @@ never copy their content.
 
 ## Writing lessons
 
-1. Add `content/<id>.md` with the front matter described in the
-   [content contract](content/CONTENT_CONTRACT.md).
+1. Add `content/lessons/<id>.md` with the front matter described in the
+   [content contract](docs/content-contract.md).
 2. Write examples in the notation from the
-   [pseudocode guide](content/PSEUDOCODE_GUIDE.md), inside ` ```text ` fences.
+   [pseudocode guide](docs/pseudocode-guide.md), inside ` ```text ` fences.
 3. Run `npm run content:build`. It fails with a clear message when an ID,
    prerequisite, relation, or order is wrong.
 
@@ -168,7 +178,7 @@ The app deploys to **Vercel** with no extra configuration. `vercel.json` runs
 > `nitro` is pinned to `3.0.260610-beta`. Version `3.0.261103-rc` answers
 > unknown lessons with HTTP 200 instead of 404. Before you upgrade it, check
 > that `/articles/<unknown>` still returns 404. A test in
-> `tests/vercel-config.test.mjs` guards the pin.
+> `tests/unit/vercel-config.test.mjs` guards the pin.
 
 ## Troubleshooting
 

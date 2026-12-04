@@ -5,10 +5,10 @@ import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
-import HeadingScrollSpy from "@/app/components/HeadingScrollSpy";
-import LanguageBridge from "@/app/components/LanguageBridge";
-import LessonFlightRecorder from "@/app/components/LessonFlightRecorder";
-import ViewNavigation from "@/app/components/ViewNavigation";
+import HeadingScrollSpy from "@/components/HeadingScrollSpy";
+import LanguageBridge from "@/components/LanguageBridge";
+import LessonFlightRecorder from "@/components/LessonFlightRecorder";
+import ViewNavigation from "@/components/ViewNavigation";
 import {
   articles,
   getArticle,

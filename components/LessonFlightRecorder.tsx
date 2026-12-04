@@ -17,7 +17,7 @@ import {
   nodeTaskProgress,
   nodeTasksForArticle,
 } from "@/lib/voyage";
-import { useVoyageProgress } from "./useVoyageProgress";
+import { useVoyageProgress } from "@/hooks/useVoyageProgress";
 
 export default function LessonFlightRecorder({
   articleId,

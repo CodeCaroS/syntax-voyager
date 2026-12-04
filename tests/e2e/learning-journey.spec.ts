@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import articles from "../../app/generated-content.json" with { type: "json" };
+import articles from "../../lib/generated/content.json" with { type: "json" };
 import {
   expeditions,
   flightPlans,

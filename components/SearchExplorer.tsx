@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useVoyageProgress } from "./useVoyageProgress";
+import { useVoyageProgress } from "@/hooks/useVoyageProgress";
 import ViewNavigation from "./ViewNavigation";
 
 // three.js is ~120 KB gzipped. Load it only once the gate is first shown;

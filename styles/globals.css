@@ -2393,7 +2393,7 @@ footer > p {
 }
 
 /* Drafts are readable but marked: publication requires reviewed sources
-   (see content/CONTENT_CONTRACT.md). */
+   (see docs/content-contract.md). */
 .article-status {
   color: #e0a84a;
 }

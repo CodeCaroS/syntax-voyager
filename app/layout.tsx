@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import VoyageShell from "@/app/components/VoyageShell";
+import VoyageShell from "@/components/VoyageShell";
 import { articles, getArticleTitle } from "@/lib/content";
 import { pageMetadata, siteName, siteUrl } from "@/lib/seo";
 import { galaxyForOrder } from "@/lib/voyage";
-import "./globals.css";
-import "./spacecraft.css";
+import "@/styles/globals.css";
+import "@/styles/spacecraft.css";
 
 const description =
   "An accessible space-themed learning system for connected programming knowledge, created with generative AI assistance.";

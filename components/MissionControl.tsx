@@ -17,7 +17,7 @@ import {
   nextArticleIdForPlan,
   type GalaxyId,
 } from "@/lib/voyage";
-import { useVoyageProgress } from "./useVoyageProgress";
+import { useVoyageProgress } from "@/hooks/useVoyageProgress";
 import ViewNavigation from "./ViewNavigation";
 
 interface MissionArticle {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import PseudocodeLab from "@/app/components/PseudocodeLab";
+import PseudocodeLab from "@/components/PseudocodeLab";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = {

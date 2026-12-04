@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import MissionControl from "@/app/components/MissionControl";
+import MissionControl from "@/components/MissionControl";
 import { articles } from "@/lib/content";
 import { pageMetadata } from "@/lib/seo";
 

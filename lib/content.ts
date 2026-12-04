@@ -1,4 +1,4 @@
-import articleData from "@/app/generated-content.json";
+import articleData from "@/lib/generated/content.json";
 
 export type RelationType =
   | "requires"
