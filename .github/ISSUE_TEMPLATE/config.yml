@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/CodeCaroS/syntax-voyager/security/policy
+    about: Please do not open a public issue for security problems.
+  - name: Open the live app
+    url: https://syntax-voyager.vercel.app
+    about: Try Syntax Voyager without installing anything.

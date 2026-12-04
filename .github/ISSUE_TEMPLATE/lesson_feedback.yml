@@ -1,0 +1,23 @@
+name: Lesson feedback
+description: A lesson is wrong, unclear, or missing a source.
+labels: [content]
+body:
+  - type: input
+    id: lesson
+    attributes:
+      label: Lesson
+      placeholder: https://syntax-voyager.vercel.app/articles/recursion
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is wrong or unclear?
+      description: Quote the sentence or example if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source (optional)
+      description: A link that supports the correction.
