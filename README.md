@@ -202,7 +202,9 @@ enable long paths with `git config --global core.longpaths true`.
   storage is full or blocked, progress lasts for the current page only. There
   are no accounts, analytics, or remote code runners.
 - **Accessibility.** Every learning flow works with the keyboard and honours
-  reduced-motion settings. Lighthouse scores the galaxy page 100 for accessibility.
+  reduced-motion settings. Each view starts with a skip link and has one
+  `<h1>`, text meets WCAG AA contrast, and axe reports no violations on any
+  view from 320px phones (portrait and landscape) to 2560px screens.
 - **AI.** Generative AI tools assisted with the code, copy, and lesson content.
   The running app does not include or call an AI model.
 

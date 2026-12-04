@@ -21,11 +21,15 @@ export default function VoyageShell({
 
   return (
     <div className="voyage-shell" data-view={galaxyView ? "galaxy" : "panel"}>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <div
         className={
           galaxyView ? "galaxy-page" : "galaxy-page starmap-underlay"
         }
         role={galaxyView ? "main" : undefined}
+        id={galaxyView ? "main-content" : undefined}
         // inert (not just aria-hidden) also removes the focusable canvas and
         // controls from the Tab order while the starmap is only a backdrop.
         inert={!galaxyView}
