@@ -174,7 +174,10 @@ for (const entry of entries) {
     prerequisites,
     relations,
     lastReviewed: normalizeDate(data.last_reviewed, entry.name),
-    body: content.replace(/^# .+\r?\n+/, "").trim(),
+    // The page renders the title as its own <h1>; drop the Markdown one so
+    // each lesson has exactly one top-level heading. gray-matter leaves a
+    // leading newline, so trim before matching.
+    body: content.trim().replace(/^# .+\r?\n+/, "").trim(),
     searchText: searchableText(content),
   });
 }
