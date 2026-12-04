@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import HeadingScrollSpy from "@/app/components/HeadingScrollSpy";
 import LanguageBridge from "@/app/components/LanguageBridge";
@@ -145,7 +146,9 @@ export default async function ArticlePage({
           <div className="article-content">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeRaw]}
+              // Content is first-party, but sanitize anyway so a stray
+              // <script> or on* handler in Markdown can never reach the DOM.
+              rehypePlugins={[rehypeRaw, rehypeSanitize]}
               components={{
                 h2: ({ children }) => (
                   <h2 id={headingId(String(children))}>{children}</h2>

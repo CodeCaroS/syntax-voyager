@@ -26,9 +26,11 @@ export default function VoyageShell({
           galaxyView ? "galaxy-page" : "galaxy-page starmap-underlay"
         }
         role={galaxyView ? "main" : undefined}
-        aria-hidden={galaxyView ? undefined : true}
+        // inert (not just aria-hidden) also removes the focusable canvas and
+        // controls from the Tab order while the starmap is only a backdrop.
+        inert={!galaxyView}
       >
-        <SearchExplorer articles={articles} />
+        <SearchExplorer articles={articles} active={galaxyView} />
       </div>
       {galaxyView ? children : (
         <div className="starmap-view-layer">{children}</div>

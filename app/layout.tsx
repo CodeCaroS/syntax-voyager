@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import VoyageShell from "@/app/components/VoyageShell";
 import { articles, getArticleTitle } from "@/lib/content";
 import { galaxyForOrder } from "@/lib/voyage";
@@ -42,17 +41,15 @@ const searchArticles = articles.map(
   }),
 );
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "localhost:3000";
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : (requestHeaders.get("x-forwarded-proto") ?? "https");
-  const baseUrl = new URL(`${protocol}://${host}`);
+// Canonical origin for absolute OG/Twitter URLs. Deriving it from request
+// headers let a spoofed Host / X-Forwarded-Host inject foreign links into
+// cacheable HTML and forced every route to render dynamically.
+const siteUrl = new URL(
+  process.env.SITE_URL ?? "https://syntax-voyager.vercel.app",
+);
+
+export function generateMetadata(): Metadata {
+  const baseUrl = siteUrl;
   const imageUrl = new URL("/og.png", baseUrl).toString();
 
   return {

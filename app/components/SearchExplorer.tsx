@@ -94,7 +94,14 @@ const GALAXY_COLORS: Record<string, readonly [number, number, number]> = {
 const galaxyColor = (galaxy: string) =>
   GALAXY_COLORS[galaxy] ?? [116, 230, 211];
 
-export function SearchExplorer({ articles }: { articles: SearchArticle[] }) {
+export function SearchExplorer({
+  articles,
+  active = true,
+}: {
+  articles: SearchArticle[];
+  /** False while the explorer is only the decorative starmap underlay. */
+  active?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gateDialogRef = useRef<HTMLDialogElement>(null);
   const hitAreasRef = useRef<
@@ -484,14 +491,19 @@ export function SearchExplorer({ articles }: { articles: SearchArticle[] }) {
   ]);
 
   useEffect(() => {
+    // The explorer stays mounted as the starmap underlay on every route; only
+    // the galaxy view itself should reset on Escape, and never while the gate
+    // dialog (which handles Escape itself) is open.
+    if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (gateDialogRef.current?.open) return;
       setQuery("");
       warpTo("");
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [warpTo]);
+  }, [active, warpTo]);
 
   useEffect(() => {
     const animationFrame = window.requestAnimationFrame(() => {
@@ -1472,6 +1484,29 @@ export function SearchExplorer({ articles }: { articles: SearchArticle[] }) {
     setJourneyPhase("cruising");
   };
 
+  // React registers wheel handlers as passive, so preventDefault() there is
+  // ignored and the page scrolls while zooming. Attach a non-passive listener.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (warpCompletionTimerRef.current !== null) {
+        window.clearTimeout(warpCompletionTimerRef.current);
+        warpCompletionTimerRef.current = null;
+      }
+      warpRef.current.active = false;
+      setJourneyPhase("cruising");
+      viewRef.current.zoom = clamp(
+        viewRef.current.zoom + event.deltaY * 0.55,
+        420,
+        980,
+      );
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, []);
+
   const rotateView = (amount: number) => {
     cancelWarp();
     viewRef.current.targetY += amount;
@@ -1639,15 +1674,6 @@ export function SearchExplorer({ articles }: { articles: SearchArticle[] }) {
               const rect = event.currentTarget.getBoundingClientRect();
               selectAt(event.clientX - rect.left, event.clientY - rect.top);
             }
-          }}
-          onWheel={(event) => {
-            event.preventDefault();
-            cancelWarp();
-            viewRef.current.zoom = clamp(
-              viewRef.current.zoom + event.deltaY * 0.55,
-              420,
-              980,
-            );
           }}
         />
 

@@ -112,8 +112,8 @@ interface Token {
 
 const MAX_TRACE_FRAMES = 400;
 
-function normalizeExpression(expression: string) {
-  return expression
+function normalizeKeywords(code: string) {
+  return code
     .replace(/\bIS NOT EQUAL TO\b/gi, "!=")
     .replace(/\bIS EQUAL TO\b/gi, "==")
     .replace(/\bIS AT LEAST\b/gi, ">=")
@@ -126,6 +126,41 @@ function normalizeExpression(expression: string) {
     .replace(/\bTRUE\b/gi, "true")
     .replace(/\bFALSE\b/gi, "false")
     .replace(/\bNOTHING\b/gi, "null");
+}
+
+/**
+ * Rewrites pseudocode keywords into operators, leaving quoted text untouched
+ * so that `DISPLAY "Tom AND Jerry"` prints the words the learner typed.
+ */
+function normalizeExpression(expression: string) {
+  let result = "";
+  let code = "";
+  let index = 0;
+  while (index < expression.length) {
+    if (expression[index] !== '"') {
+      code += expression[index];
+      index += 1;
+      continue;
+    }
+    result += normalizeKeywords(code);
+    code = "";
+    let literal = '"';
+    index += 1;
+    while (index < expression.length && expression[index] !== '"') {
+      if (expression[index] === "\\" && index + 1 < expression.length) {
+        literal += expression[index];
+        index += 1;
+      }
+      literal += expression[index];
+      index += 1;
+    }
+    if (index < expression.length) {
+      literal += '"';
+      index += 1;
+    }
+    result += literal;
+  }
+  return result + normalizeKeywords(code);
 }
 
 function tokenize(expression: string) {
@@ -588,7 +623,8 @@ export function executePseudocode(source: string): ExecutionResult {
       frames.push({
         line: statement.line,
         source: statement.text,
-        variables: { ...scope },
+        // Deep copy: later APPENDs must not rewrite earlier step snapshots.
+        variables: structuredClone(scope),
         output: [...output],
         stack: [...stack],
       });

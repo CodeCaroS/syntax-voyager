@@ -45,6 +45,6 @@ next-env.d.ts
 *.tsbuildinfo
 /dist/
 /.wrangler/
-/outputs/
+/output/
 /work/
 /app/generated-content.json
