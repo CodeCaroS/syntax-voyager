@@ -938,3 +938,56 @@ test("unknown article routes return a real not-found response", async ({
   expect(response?.status()).toBe(404);
   await expect(page.getByText(/not found/i).first()).toBeVisible();
 });
+
+test("landscape phones keep search, flight deck and node profile apart", async ({
+  page,
+}) => {
+  for (const viewport of [
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ]) {
+    await test.step(`${viewport.width}x${viewport.height}`, async () => {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await expect(page.locator(".node-inspector")).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+
+      const boxes = await page.evaluate(() =>
+        [".universe-controls", ".universe-search", ".navigator-steps", ".node-inspector"].map(
+          (selector) => {
+            const box = document.querySelector(selector)!.getBoundingClientRect();
+            return { selector, top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+          },
+        ),
+      );
+      const overlaps = [];
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
+            overlaps.push(`${a.selector} / ${b.selector}`);
+          }
+        }
+      }
+      expect(overlaps).toEqual([]);
+      for (const { bottom } of boxes) expect(bottom).toBeLessThanOrEqual(viewport.height);
+    });
+  }
+});
+
+test("every view starts with a skip link to a single main heading", async ({
+  page,
+}) => {
+  for (const route of ["/", "/articles/loops", "/lab", "/mission-control"]) {
+    await test.step(route, async () => {
+      await page.goto(route);
+      await page.keyboard.press("Tab");
+      const skip = page.getByRole("link", { name: "Skip to content" });
+      await expect(skip).toBeFocused();
+      await expect(skip).toBeInViewport();
+      await expect(page.locator("#main-content")).toHaveCount(1);
+      await expect(page.locator("h1")).toHaveCount(1);
+    });
+  }
+});

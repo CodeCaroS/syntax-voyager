@@ -73,7 +73,7 @@ export default async function ArticlePage({
   const galaxy = galaxyForOrder(article.order);
 
   return (
-    <main className="article-page">
+    <main className="article-page" id="main-content">
       <header className="topbar article-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">

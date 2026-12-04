@@ -306,6 +306,10 @@ export default function MissionControl({
                   </span>
                   <div
                     className="signal-meter"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={expedition.steps.length}
+                    aria-valuenow={completed.length}
                     aria-label={`${completed.length} of ${expedition.steps.length} checkpoints complete`}
                   >
                     <span
@@ -448,6 +452,10 @@ export default function MissionControl({
                 <p>{galaxy.summary}</p>
                 <div
                   className="signal-meter"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={nodes.length}
+                  aria-valuenow={mastered}
                   aria-label={`${mastered} of ${nodes.length} coordinates mastered`}
                 >
                   <span

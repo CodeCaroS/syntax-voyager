@@ -82,7 +82,7 @@ input,
 }
 
 .view-navigation a > span {
-  color: #5f7772;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -844,7 +844,7 @@ input,
 }
 
 .galaxy-page .universe-search input::placeholder {
-  color: #566c68;
+  color: var(--muted);
 }
 
 .search-prompt {
@@ -1587,7 +1587,7 @@ input,
   min-width: 520px;
   padding: 9px 12px;
   border-top: 1px solid var(--line);
-  color: #617a75;
+  color: var(--muted);
   font: 10px/1.4 var(--font-mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1955,6 +1955,13 @@ input,
   text-transform: uppercase;
 }
 
+/* The browser's default <small> would shrink these labels below 10px. */
+.galaxy-manifest header small,
+.expedition-board article > header small,
+.active-flight-plan > header small {
+  font-size: inherit;
+}
+
 .galaxy-manifest h3,
 .expedition-board h3 {
   margin: 50px 0 14px;
@@ -2021,7 +2028,7 @@ input,
 
 .galaxy-manifest .sector-manifest li > span {
   padding-top: 9px;
-  color: #57706b;
+  color: var(--muted);
   font: 10px/1 var(--font-mono);
 }
 
@@ -2168,7 +2175,7 @@ input,
 
 .active-flight-plan li > span,
 .active-flight-plan li > i {
-  color: #57706b;
+  color: var(--muted);
   font: 10px/1 var(--font-mono);
   font-style: normal;
 }
@@ -2257,7 +2264,7 @@ input,
 }
 
 .expedition-board li > span {
-  color: #57706b;
+  color: var(--muted);
   font: 10px/1 var(--font-mono);
 }
 
@@ -2586,7 +2593,7 @@ input,
   grid-column: 2;
   grid-row: 1 / 4;
   align-self: center;
-  color: #57706b;
+  color: var(--muted);
   font-style: normal;
 }
 
@@ -2709,7 +2716,7 @@ input,
 }
 
 .simulation-brief dt {
-  color: #657d78;
+  color: var(--muted);
   font: 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2773,7 +2780,7 @@ input,
   align-content: start;
   padding: 22px 0;
   border-right: 1px solid var(--line);
-  color: #405853;
+  color: var(--muted);
   font: 12px/22px var(--font-mono);
   text-align: center;
 }
@@ -2909,7 +2916,7 @@ input,
 }
 
 .runtime-trace > div > span {
-  color: #657d78;
+  color: var(--muted);
   font: 10px/1 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3790,5 +3797,150 @@ input,
 
   .starmap-view-layer {
     background: rgba(3, 7, 6, 0.42);
+  }
+}
+
+/* ---- Accessibility safety net ---------------------------------------- */
+
+/* First Tab stop on every page: jumps past the navigation. */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 100;
+  padding: 12px 16px;
+  border: 2px solid var(--paper);
+  background: var(--signal);
+  color: #04100e;
+  font: 700 13px/1 var(--font-mono);
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus-visible {
+  outline: 0;
+  transform: none;
+}
+
+/* Controls whose hover or selected state is already a solid fill need a
+   ring as well, or a focused selected button looks like an unfocused one. */
+.language-bridge-toolbar button:focus-visible,
+.lesson-flight-recorder button:focus-visible,
+.lesson-flight-recorder a:focus-visible,
+.node-task-links a:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.galaxy-page .universe-search .search-shell:focus-within {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 2px var(--signal);
+}
+
+.editor-surface textarea:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+
+/* Keep keyboard focus and the end of each page clear of the fixed
+   EU AI Act badge in the bottom corner. */
+html:has(.voyage-shell[data-view="panel"]) {
+  scroll-padding-bottom: 80px;
+}
+
+.starmap-view-layer {
+  padding-bottom: 72px;
+}
+
+/* ---- Short landscape screens (phones turned sideways) ------------------
+   The galaxy layouts assume a tall screen. Below ~560px of height the flight
+   deck, search and node profile collided, so: the deck becomes a slim bar,
+   the search sits above it, the node profile takes a right-hand column, and
+   both stay clear of it. Selectors carry .galaxy-page .universe-shell so they
+   outrank the portrait phone rules above. */
+@media (min-width: 560px) and (max-height: 560px) {
+  .galaxy-page .universe-shell {
+    --short-top: 134px;
+    --short-profile: min(320px, 46vw);
+  }
+
+  /* Still announced to screen readers, just not drawn over the controls. */
+  .galaxy-page .universe-shell .flight-telemetry {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .galaxy-page .universe-shell .navigator-steps {
+    position: absolute;
+    right: 24px;
+    bottom: 12px;
+    left: 24px;
+    display: flex;
+    width: auto;
+    min-height: 0;
+    padding: 6px;
+    transform: none;
+  }
+
+  .galaxy-page .universe-shell .navigator-steps::before,
+  .galaxy-page .universe-shell .navigator-steps::after {
+    display: none;
+  }
+
+  .galaxy-page .universe-shell .navigator-steps button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .galaxy-page .universe-shell .universe-search {
+    top: auto;
+    right: 24px;
+    bottom: 76px;
+    left: 24px;
+    width: auto;
+    transform: none;
+  }
+
+  .galaxy-page .universe-shell .node-inspector {
+    top: var(--short-top);
+    right: 24px;
+    bottom: auto;
+    left: auto;
+    width: var(--short-profile);
+    max-height: calc(100dvh - var(--short-top) - 12px);
+  }
+
+  .galaxy-page .universe-shell:has(.node-inspector) .navigator-steps,
+  .galaxy-page .universe-shell:has(.node-inspector) .universe-search {
+    right: calc(24px + var(--short-profile) + 16px);
+  }
+
+  .galaxy-page .universe-shell:has(.node-inspector) .navigator-steps {
+    display: flex;
+  }
+
+  .galaxy-page .universe-shell:has(.node-inspector) .universe-canvas {
+    top: 0;
+    height: 100%;
+  }
+
+  .galaxy-page .universe-shell:has(.node-inspector) .voyage-reticle {
+    top: 50%;
+  }
+}
+
+/* Narrow landscape phones still get the portrait header, which is taller. */
+@media (min-width: 560px) and (max-width: 680px) and (max-height: 560px) {
+  .galaxy-page .universe-shell {
+    --short-top: 196px;
   }
 }

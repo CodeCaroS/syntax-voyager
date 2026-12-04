@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="article-page not-found-page">
+    <main className="article-page not-found-page" id="main-content">
       <header className="topbar article-topbar">
         <Link className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">

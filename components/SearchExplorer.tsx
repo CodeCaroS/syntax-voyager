@@ -1681,6 +1681,9 @@ export function SearchExplorer({
       aria-label="Interactive knowledge galaxy"
       aria-busy={!ready}
     >
+      {active ? (
+        <h1 className="sr-only">Syntax Voyager knowledge galaxy</h1>
+      ) : null}
       <div className="universe-shell" data-journey={journeyPhase}>
         <canvas
           ref={canvasRef}
