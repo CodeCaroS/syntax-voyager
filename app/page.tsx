@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { pageMetadata, siteName } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
+import { absoluteUrl, pageMetadata, siteName } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: siteName,
@@ -10,5 +11,17 @@ export const metadata: Metadata = pageMetadata({
 
 // The galaxy itself is rendered by VoyageShell in the root layout.
 export default function Home() {
-  return null;
+  return (
+    <JsonLd
+      data={{
+        "@type": "WebSite",
+        name: siteName,
+        url: absoluteUrl("/"),
+        description:
+          "Learn programming as a map: 50 connected lessons and a step-by-step pseudocode simulator.",
+        inLanguage: "en",
+        image: absoluteUrl("/og.jpg"),
+      }}
+    />
+  );
 }

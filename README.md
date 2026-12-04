@@ -102,14 +102,21 @@ Open the URL that the dev server prints. Lesson content is regenerated from
   and is loaded when the gate first appears.
 - **Markdown** lessons are validated at build time and rendered with
   `react-markdown`. Their HTML is sanitized.
+- **Search engines** get server-rendered HTML, a sitemap, canonical URLs, and
+  schema.org data (`LearningResource` and breadcrumbs per lesson, an
+  `ItemList` on the lesson index). The canvas galaxy is backed by a plain
+  linked index at `/articles`.
 
 ```text
 app/                     Routes only (App Router)
+  articles/                Lesson index (all 50 lessons by sector)
   articles/[id]/           Lesson pages
   lab/                     Flight simulator
   mission-control/         Routes, expeditions, progress
   layout.tsx, page.tsx     Shell, metadata, galaxy home
   not-found.tsx            404 page
+  robots.ts, sitemap.ts    Crawl rules and a sitemap of every view and lesson
+  manifest.ts              Web app manifest
 components/              UI: galaxy, black-hole gate, simulator, Mission Control
 hooks/                   useVoyageProgress (browser-local progress)
 lib/
@@ -117,7 +124,7 @@ lib/
   pseudocode.ts            Bounded pseudocode interpreter (400-step limit)
   language-bridge.ts       Pseudocode to TypeScript, Python, Java, PHP
   content.ts               Typed access to the generated lesson bundle
-  seo.ts                   Canonical URLs and link-preview metadata
+  seo.ts                   Canonical URLs, link-preview metadata, structured data URLs
   generated/               Build output of content:build (git-ignored)
 styles/                  Global and spacecraft theme CSS
 content/lessons/         The 50 lessons (Markdown + front matter)
