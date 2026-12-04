@@ -28,11 +28,11 @@
     "three": "^0.141.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.0",
-    "@tailwindcss/postcss": "4.3.3",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.13.3",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@types/three": "^0.141.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitejs/plugin-rsc": "0.5.41",
@@ -40,7 +40,7 @@
     "eslint-config-next": "^16.5.0",
     "nitro": "3.0.260610-beta",
     "react-server-dom-webpack": "19.3.1",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vinext": "1.4.7",
     "vite": "8.4.1"
