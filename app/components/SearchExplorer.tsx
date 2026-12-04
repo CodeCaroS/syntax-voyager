@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  firstLockedGateIndex,
   galaxies,
   galaxyGates,
   nextNodeTask,
@@ -154,11 +155,7 @@ export function SearchExplorer({
   const selectedIdRef = useRef(selectedId);
   const restoredStarRef = useRef(false);
   const { progress, ready, updateProgress } = useVoyageProgress();
-  const gateIndex = ready
-    ? galaxyGates.findIndex(
-        (gate) => !progress.passedGalaxyGates.includes(gate.galaxyId),
-      )
-    : 0;
+  const gateIndex = ready ? firstLockedGateIndex(progress.passedGalaxyGates) : 0;
   const activeGate = gateIndex >= 0 ? galaxyGates[gateIndex] : null;
   const nextGalaxy = gateIndex >= 0 ? galaxies[gateIndex + 1] : null;
   const gateMissions = activeGate

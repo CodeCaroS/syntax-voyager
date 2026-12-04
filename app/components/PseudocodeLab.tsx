@@ -14,13 +14,10 @@ import {
   missionStepHref,
   missionStepTargetId,
   missionStepType,
+  unique,
 } from "@/lib/voyage";
 import { useVoyageProgress } from "./useVoyageProgress";
 import ViewNavigation from "./ViewNavigation";
-
-function unique(values: string[]) {
-  return [...new Set(values)];
-}
 
 function formatValue(value: RuntimeValue): string {
   if (value === null) return "NOTHING";

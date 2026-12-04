@@ -8,6 +8,7 @@ import {
   galaxies,
   galaxyForOrder,
   isGalaxyUnlocked,
+  unlockedArticleIds,
   labChallenges,
   missionStepCompleted,
   missionStepHref,
@@ -72,18 +73,8 @@ export default function MissionControl({
     () => new Set(progress.masteredArticleIds),
     [progress.masteredArticleIds],
   );
-  const unlockedArticleIds = useMemo(
-    () =>
-      new Set(
-        articles
-          .filter((article) =>
-            isGalaxyUnlocked(
-              galaxyForOrder(article.order).id,
-              progress.passedGalaxyGates,
-            ),
-          )
-          .map((article) => article.id),
-      ),
+  const unlockedIds = useMemo(
+    () => unlockedArticleIds(articles, progress.passedGalaxyGates),
     [articles, progress.passedGalaxyGates],
   );
   const activePlan =
@@ -96,21 +87,21 @@ export default function MissionControl({
     activePlan.id,
     progress.masteredArticleIds,
     undefined,
-    unlockedArticleIds,
+    unlockedIds,
   );
   const nextPlanArticle = nextPlanArticleId
     ? articleById.get(nextPlanArticleId)
     : undefined;
   const routePaused = activePlan.articleIds.some(
     (articleId) =>
-      !masteredIds.has(articleId) && !unlockedArticleIds.has(articleId),
+      !masteredIds.has(articleId) && !unlockedIds.has(articleId),
   );
   const readArticleId =
     nextPlanArticleId ??
     activePlan.articleIds.find((articleId) =>
-      unlockedArticleIds.has(articleId),
+      unlockedIds.has(articleId),
     ) ??
-    articles.find((article) => unlockedArticleIds.has(article.id))?.id;
+    articles.find((article) => unlockedIds.has(article.id))?.id;
   const completedExpeditionSteps = useMemo(
     () =>
       expeditions
@@ -262,7 +253,7 @@ export default function MissionControl({
                             (challenge) => challenge.id === targetId,
                           )?.relatedArticleId;
                     const unlocked = relatedArticleId
-                      ? unlockedArticleIds.has(relatedArticleId)
+                      ? unlockedIds.has(relatedArticleId)
                       : false;
                     return (
                       <li data-complete={checked} key={step.id}>
@@ -380,7 +371,7 @@ export default function MissionControl({
             {activePlan.articleIds.map((articleId, index) => {
               const article = articleById.get(articleId);
               const mastered = masteredIds.has(articleId);
-              const unlocked = unlockedArticleIds.has(articleId);
+              const unlocked = unlockedIds.has(articleId);
               return article ? (
                 <li
                   data-complete={mastered}

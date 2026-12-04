@@ -34,9 +34,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const article = getArticle(id);
-  return article
-    ? { title: article.title, description: article.summary }
-    : { title: "Coordinate not found" };
+  // Throwing here (not only in the page) lets the server answer with a real
+  // 404 status before any HTML has been streamed.
+  if (!article) notFound();
+  return { title: article.title, description: article.summary };
 }
 
 export default async function ArticlePage({
@@ -125,6 +126,11 @@ export default async function ArticlePage({
               <span>{article.level}</span>
               <span>{readingMinutes(article.body)} min read</span>
               <span>Reviewed {article.lastReviewed}</span>
+              {article.status === "draft" ? (
+                <span className="article-status">
+                  Draft · sources pending review
+                </span>
+              ) : null}
             </div>
             <div className="learning-goal">
               <span>Lesson objective</span>

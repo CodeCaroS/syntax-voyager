@@ -20,7 +20,8 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "npm run build && wrangler dev --config dist/server/wrangler.json --ip 127.0.0.1 --port 4173 --show-interactive-dev-session false",
+      "npm run build && npm start",
+    env: { PORT: "4173", HOST: "127.0.0.1" },
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

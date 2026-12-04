@@ -48,3 +48,6 @@ next-env.d.ts
 /output/
 /work/
 /app/generated-content.json
+
+# nitro build output
+/.output/

@@ -1,26 +1,59 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+import { after, before } from "node:test";
 import test from "node:test";
 
-async function render(path = "/") {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
+// Runs the real Nitro production server from `npm run build`, the same
+// bundle shape Vercel deploys, and renders routes over HTTP.
+let server;
+let origin;
 
-  return worker.fetch(
-    new Request(`http://localhost${path}`, {
-      headers: { accept: "text/html" },
-    }),
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+before(async () => {
+  const port = await freePort();
+  origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("../.output/server/index.mjs", import.meta.url))],
     {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
+      env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
+      stdio: "ignore",
     },
   );
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    try {
+      await fetch(origin);
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  throw new Error("Nitro server did not start");
+});
+
+after(() => server?.kill());
+
+function render(path = "/") {
+  return fetch(`${origin}${path}`, { headers: { accept: "text/html" } });
 }
+
+test("unknown article coordinates answer with a 404 status", async () => {
+  const response = await render("/articles/not-a-real-coordinate");
+  assert.equal(response.status, 404);
+});
 
 test("server-renders the Syntax Voyager knowledge map", async () => {
   const response = await render();
@@ -148,4 +181,10 @@ test("server-renders the interactive pseudocode simulation deck", async () => {
   assert.match(html, /Execution trace/);
   assert.match(html, /class="related-lesson-cta"/);
   assert.match(html, /Open related lesson/);
+});
+
+test("draft lessons are labelled until their sources are reviewed", async () => {
+  const response = await render("/articles/loops");
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Draft · sources pending review/);
 });
