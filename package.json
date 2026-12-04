@@ -36,7 +36,7 @@
     "@types/three": "^0.141.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitejs/plugin-rsc": "0.5.41",
-    "eslint": "9.39.5",
+    "eslint": "10.16.0",
     "eslint-config-next": "^16.5.0",
     "nitro": "3.0.260610-beta",
     "react-server-dom-webpack": "19.3.1",
