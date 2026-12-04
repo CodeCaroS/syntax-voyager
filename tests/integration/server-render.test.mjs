@@ -213,3 +213,25 @@ test("pages without their own canonical do not inherit the home canonical", asyn
   const html = await (await render("/articles/not-a-real-coordinate")).text();
   assert.doesNotMatch(html, /<link rel="canonical"[^>]*vercel\.app\/"/);
 });
+
+test("icons and the link-preview image are small, linked, and served", async () => {
+  const html = await (await render("/")).text();
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.match(head, /<link rel="icon" href="\/icon.svg" type="image\/svg\+xml"/);
+  assert.match(head, /<link rel="apple-touch-icon" href="\/apple-touch-icon.png"/);
+  assert.match(head, /<meta property="og:image" content="https:\/\/[^"]+\/og.jpg"/);
+  assert.match(head, /<meta property="og:image:width" content="1200"/);
+
+  const budgets = {
+    "/icon.svg": 2_000,
+    "/favicon-32.png": 5_000,
+    "/apple-touch-icon.png": 20_000,
+    "/og.jpg": 150_000,
+  };
+  for (const [path, maxBytes] of Object.entries(budgets)) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const size = (await response.arrayBuffer()).byteLength;
+    assert.ok(size <= maxBytes, `${path} is ${size} bytes, budget ${maxBytes}`);
+  }
+});
