@@ -87,7 +87,10 @@ test("server-renders the Syntax Voyager knowledge map", async () => {
     html,
     /<button(?=[^>]*class="galaxy-gate")(?=[^>]*hidden)[^>]*>/,
   );
-  assert.match(html, /class="galaxy-gate-render"/);
+  // The WebGL gate canvas is lazy-loaded on the client; SSR ships only the
+  // CSS singularity fallback so three.js stays out of the initial bundle.
+  assert.match(html, /class="galaxy-gate-singularity"/);
+  assert.doesNotMatch(html, /class="galaxy-gate-render"/);
   assert.match(html, /class="galaxy-entry"/);
   assert.match(html, /Event horizon crossed/);
   assert.match(html, /Algorithms (?:and|&amp;|&) Pseudocode/);
@@ -102,7 +105,9 @@ test("server-renders the fiftieth knowledge coordinate", async () => {
   const html = await response.text();
   assert.match(html, /Documentation and Communication/);
   assert.match(html, /Journey milestone/);
-  assert.doesNotMatch(html, /Coordinate not found/);
+  // The not-found boundary ships inside the RSC payload; only its rendered
+  // heading would mean the visitor sees it.
+  assert.doesNotMatch(html, /<h1 id="not-found-title">/);
 });
 
 test("server-renders a static article coordinate", async () => {
@@ -125,7 +130,9 @@ test("server-renders a static article coordinate", async () => {
     html,
     /aria-current="page"><span aria-hidden="true">0<!-- -->2<\/span>Read/,
   );
-  assert.doesNotMatch(html, /Coordinate not found/);
+  // The not-found boundary ships inside the RSC payload; only its rendered
+  // heading would mean the visitor sees it.
+  assert.doesNotMatch(html, /<h1 id="not-found-title">/);
 });
 
 test("server-renders an intermediate software engineering lesson", async () => {
@@ -137,7 +144,9 @@ test("server-renders an intermediate software engineering lesson", async () => {
   assert.match(html, /Temporary state/);
   assert.match(html, /Exercise: Trace the saved state/);
   assert.match(html, /Events and Notifications/);
-  assert.doesNotMatch(html, /Coordinate not found/);
+  // The not-found boundary ships inside the RSC payload; only its rendered
+  // heading would mean the visitor sees it.
+  assert.doesNotMatch(html, /<h1 id="not-found-title">/);
 });
 
 test("server-renders mission control with missions, plans, and galaxy progress", async () => {
@@ -187,4 +196,20 @@ test("draft lessons are labelled until their sources are reviewed", async () => 
   const response = await render("/articles/loops");
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Draft · sources pending review/);
+});
+
+test("metadata is in <head> with page-specific link previews", async () => {
+  const html = await (await render("/articles/loops")).text();
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.match(head, /<meta name="description" content="Learn how programs repeat/);
+  assert.match(head, /<meta property="og:title" content="Loops · Syntax Voyager"/);
+  assert.match(
+    head,
+    /<link rel="canonical" href="https:\/\/syntax-voyager\.vercel\.app\/articles\/loops"/,
+  );
+});
+
+test("pages without their own canonical do not inherit the home canonical", async () => {
+  const html = await (await render("/articles/not-a-real-coordinate")).text();
+  assert.doesNotMatch(html, /<link rel="canonical"[^>]*vercel\.app\/"/);
 });

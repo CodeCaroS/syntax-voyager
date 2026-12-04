@@ -13,15 +13,20 @@ import Link from "next/link";
 import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import BlackHoleGate from "./BlackHoleGate";
 import { useVoyageProgress } from "./useVoyageProgress";
 import ViewNavigation from "./ViewNavigation";
+
+// three.js is ~120 KB gzipped. Load it only once the gate is first shown;
+// the CSS singularity and ring render until the WebGL canvas is ready.
+const BlackHoleGate = lazy(() => import("./BlackHoleGate"));
 
 export interface SearchArticle {
   id: string;
@@ -1612,6 +1617,15 @@ export function SearchExplorer({
     enterUnlockedGalaxy(nextGalaxy.title);
   };
 
+  const gateHidden =
+    Boolean(selectedId) ||
+    journeyPhase === "warping" ||
+    Boolean(activeGate && activeGalaxy.id !== activeGate.galaxyId);
+  // Latch: once the gate has been visible on the galaxy view, keep the WebGL
+  // renderer mounted (it pauses itself off screen) instead of recreating it.
+  const [gateRequested, setGateRequested] = useState(false);
+  if (active && !gateHidden && !gateRequested) setGateRequested(true);
+
   return (
     <section
       className="explorer"
@@ -1694,11 +1708,7 @@ export function SearchExplorer({
           type="button"
           data-complete={!activeGate}
           data-locked={gateLocked}
-          hidden={
-            Boolean(selectedId) ||
-            journeyPhase === "warping" ||
-            Boolean(activeGate && activeGalaxy.id !== activeGate.galaxyId)
-          }
+          hidden={gateHidden}
           disabled={!ready || gateLocked}
           onClick={openGalaxyGate}
           aria-label={
@@ -1709,7 +1719,11 @@ export function SearchExplorer({
               : "All galaxy gates cleared"
           }
         >
-          <BlackHoleGate view={viewRef} />
+          {gateRequested ? (
+            <Suspense fallback={null}>
+              <BlackHoleGate view={viewRef} />
+            </Suspense>
+          ) : null}
           <span className="galaxy-gate-singularity" aria-hidden="true" />
           <span className="galaxy-gate-ring" aria-hidden="true" />
           <span className="galaxy-gate-label">
@@ -1864,7 +1878,7 @@ export function SearchExplorer({
             </span>
           </div>
           {normalizedQuery ? (
-            <div className="warp-results" aria-label="Search results">
+            <div className="warp-results" role="region" aria-label="Search results">
               {results.length > 0 ? (
                 results.map((article) => (
                   <button
@@ -1888,6 +1902,7 @@ export function SearchExplorer({
 
         <div
           className="universe-controls"
+          role="group"
           aria-label="Galaxy navigation and 3D map controls"
         >
           <label className="galaxy-picker">
@@ -1918,7 +1933,7 @@ export function SearchExplorer({
             type="button"
             disabled={!selectedId && journeyPhase !== "warping"}
             onClick={() => warpTo("")}
-            aria-label="Unselect focused star and return to galaxy overview"
+            aria-label="Unselect star and return to galaxy overview"
           >
             Unselect star
           </button>

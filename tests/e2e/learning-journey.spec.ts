@@ -204,7 +204,7 @@ test("passing a black hole test warps directly to the next galaxy", async ({
   const galaxyGate = page.locator(".galaxy-gate");
   await page
     .getByRole("button", {
-      name: "Unselect focused star and return to galaxy overview",
+      name: "Unselect star and return to galaxy overview",
     })
     .click();
   await expect(galaxyGate).toBeDisabled();
@@ -232,7 +232,7 @@ test("passing a black hole test warps directly to the next galaxy", async ({
   await expect(galaxyGate).toBeEnabled();
   await page
     .getByRole("button", {
-      name: "Unselect focused star and return to galaxy overview",
+      name: "Unselect star and return to galaxy overview",
     })
     .click();
   await expect(galaxyGate).toBeVisible();
@@ -277,7 +277,7 @@ test("galaxy selection completes when animation frames stall", async ({
 
   await page
     .getByRole("button", {
-      name: "Unselect focused star and return to galaxy overview",
+      name: "Unselect star and return to galaxy overview",
     })
     .click();
   await expect(page.locator(".galaxy-gate")).toBeVisible({ timeout: 2_000 });
@@ -758,7 +758,7 @@ test("all galaxy gates validate a wrong answer before unlocking the next sector"
   await page.reload();
   await page
     .getByRole("button", {
-      name: "Unselect focused star and return to galaxy overview",
+      name: "Unselect star and return to galaxy overview",
     })
     .click();
 
@@ -917,7 +917,7 @@ test("mobile galaxy keeps search and primary controls reachable", async ({
   await page.reload();
   await page
     .getByRole("button", {
-      name: "Unselect focused star and return to galaxy overview",
+      name: "Unselect star and return to galaxy overview",
     })
     .click();
   const galaxyGate = page.locator(".galaxy-gate");

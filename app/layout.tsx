@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import VoyageShell from "@/app/components/VoyageShell";
 import { articles, getArticleTitle } from "@/lib/content";
+import { pageMetadata, siteName, siteUrl } from "@/lib/seo";
 import { galaxyForOrder } from "@/lib/voyage";
 import "./globals.css";
 import "./spacecraft.css";
@@ -41,47 +42,15 @@ const searchArticles = articles.map(
   }),
 );
 
-// Canonical origin for absolute OG/Twitter URLs. Deriving it from request
-// headers let a spoofed Host / X-Forwarded-Host inject foreign links into
-// cacheable HTML and forced every route to render dynamically.
-const siteUrl = new URL(
-  process.env.SITE_URL ?? "https://syntax-voyager.vercel.app",
-);
-
-export function generateMetadata(): Metadata {
-  const baseUrl = siteUrl;
-  const imageUrl = new URL("/og.png", baseUrl).toString();
-
-  return {
-    metadataBase: baseUrl,
-    title: {
-      default: "Syntax Voyager | Connected software knowledge",
-      template: "%s · Syntax Voyager",
-    },
-    description,
-    icons: { icon: "/og.png" },
-    openGraph: {
-      title: "Syntax Voyager",
-      description,
-      siteName: "Syntax Voyager",
-      type: "website",
-      images: [
-        {
-          url: imageUrl,
-          width: 1736,
-          height: 907,
-          alt: "Syntax Voyager: Connected Software Knowledge",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Syntax Voyager",
-      description,
-      images: [imageUrl],
-    },
-  };
-}
+export const metadata: Metadata = {
+  metadataBase: siteUrl,
+  title: {
+    default: "Syntax Voyager | Connected software knowledge",
+    template: "%s · Syntax Voyager",
+  },
+  icons: { icon: "/og.png" },
+  ...pageMetadata({ title: siteName, description, path: "/", canonical: false }),
+};
 
 export default function RootLayout({
   children,
