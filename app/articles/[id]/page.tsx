@@ -9,7 +9,7 @@ import HeadingScrollSpy from "@/components/HeadingScrollSpy";
 import JsonLd from "@/components/JsonLd";
 import LanguageBridge from "@/components/LanguageBridge";
 import LessonFlightRecorder from "@/components/LessonFlightRecorder";
-import ViewNavigation from "@/components/ViewNavigation";
+import LessonViewNavigation from "@/components/LessonViewNavigation";
 import {
   articles,
   getArticle,
@@ -51,15 +51,14 @@ export async function generateMetadata({
   };
 }
 
+// Mission context (?mission=, ?step=) is read in the browser, so every lesson
+// renders once at build time and is served from cache.
 export default async function ArticlePage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ mission?: string; step?: string }>;
 }) {
   const { id } = await params;
-  const { mission, step } = await searchParams;
   const article = getArticle(id);
   if (!article) notFound();
 
@@ -127,15 +126,7 @@ export default async function ArticlePage({
             <small>Connected software knowledge</small>
           </span>
         </Link>
-        <ViewNavigation
-          current="read"
-          readHref={`/articles/${article.id}`}
-          missionHref={
-            mission
-              ? `/mission-control#mission-${encodeURIComponent(mission)}`
-              : undefined
-          }
-        />
+        <LessonViewNavigation articleId={article.id} />
       </header>
 
       <div className="article-layout">
@@ -192,8 +183,6 @@ export default async function ArticlePage({
             </div>
             <LessonFlightRecorder
               articleId={article.id}
-              missionId={mission}
-              missionStepId={step}
               order={article.order}
               routeArticles={articles.map(({ id: routeId, title, order }) => ({
                 id: routeId,

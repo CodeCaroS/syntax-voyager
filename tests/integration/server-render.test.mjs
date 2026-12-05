@@ -320,3 +320,15 @@ test("the lesson index links all 50 lessons and is linked from home", async () =
   assert.match(home, /href="\/articles"/);
   assert.equal(jsonLd(home)[0]["@type"], "WebSite");
 });
+
+test("lessons render once and are served from cache, mission links included", async () => {
+  // Reading ?mission= on the server made every lesson dynamic (no-store, a
+  // function call per view). It is read in the browser instead.
+  for (const path of ["/articles/loops", "/articles/loops?mission=docking&step=read"]) {
+    await render(path);
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const cacheControl = response.headers.get("cache-control") ?? "";
+    assert.doesNotMatch(cacheControl, /no-store|private/, `${path}: ${cacheControl}`);
+  }
+});
