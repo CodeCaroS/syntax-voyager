@@ -208,7 +208,8 @@ enable long paths with `git config --global core.longpaths true`.
 
 - **Privacy.** Progress is stored only in this browser's `localStorage`. If
   storage is full or blocked, progress lasts for the current page only. There
-  are no accounts, analytics, or remote code runners.
+  are no accounts, analytics, or remote code runners. A strict Content Security
+  Policy allows scripts, styles, and requests only from the app's own origin.
 - **Accessibility.** Every learning flow works with the keyboard and honours
   reduced-motion settings. Each view starts with a skip link and has one
   `<h1>`, text meets WCAG AA contrast, and axe reports no violations on any
