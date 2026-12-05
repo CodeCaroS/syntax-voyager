@@ -1,6 +1,7 @@
 {
   "name": "syntax-voyager",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "An accessible space-themed programming learning system created with generative AI assistance.",
   "private": true,
   "engines": {
