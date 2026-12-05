@@ -25,7 +25,7 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
-    "three": "^0.141.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
@@ -33,7 +33,7 @@
     "@types/node": "24.13.3",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/three": "^0.141.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitejs/plugin-rsc": "0.5.41",
     "eslint": "10.16.0",
