@@ -13,6 +13,9 @@ updates:
       # Pinned on purpose: newer builds answer unknown lessons with HTTP 200.
       # See the note in README.md and tests/unit/vercel-config.test.mjs.
       - dependency-name: nitro
+      # Node types follow the Node 24 runtime in .nvmrc, not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
