@@ -17,22 +17,21 @@ import {
   nodeTaskProgress,
   nodeTasksForArticle,
 } from "@/lib/voyage";
+import { useSearchParam } from "@/hooks/useSearchParam";
 import { useVoyageProgress } from "@/hooks/useVoyageProgress";
 
 export default function LessonFlightRecorder({
   articleId,
-  missionId,
-  missionStepId,
   order,
   routeArticles,
 }: {
   articleId: string;
-  missionId?: string;
-  missionStepId?: string;
   order: number;
   routeArticles: { id: string; title: string; order: number }[];
 }) {
   const { progress, ready, updateProgress } = useVoyageProgress();
+  const missionId = useSearchParam("mission");
+  const missionStepId = useSearchParam("step");
   const mastered = progress.masteredArticleIds.includes(articleId);
   const galaxy = galaxyForOrder(order);
   const activePlan =
