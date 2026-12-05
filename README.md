@@ -8,6 +8,7 @@ the next sector of the map.
 [![CI](https://github.com/CodeCaroS/syntax-voyager/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeCaroS/syntax-voyager/actions/workflows/ci.yml)
 ![Node 24](https://img.shields.io/badge/node-24.x-339933)
 ![No account needed](https://img.shields.io/badge/account-not%20needed-0b7285)
+[![License: MIT](https://img.shields.io/badge/license-MIT-63e6d1)](LICENSE)
 
 **[Open the live app →](https://syntax-voyager.vercel.app)**
 
@@ -264,5 +265,5 @@ staged exceptions. Check the official sources for later changes:
   [beginner usability study](docs/usability-study.md).
 - **Security.** Report vulnerabilities as described in
   [SECURITY.md](SECURITY.md), not in a public issue.
-- **License.** No open-source license has been chosen yet. Until a `LICENSE`
-  file is added, all rights are reserved by the copyright holder.
+- **License.** [MIT](LICENSE). This covers the code and the lesson content
+  in `content/lessons/`.
