@@ -39,3 +39,32 @@ test("Cloudflare tooling is gone", () => {
     assert.equal(all[name], undefined, `${name} should not be installed`);
   }
 });
+
+test("every response carries security headers and HTML stays back/forward-cacheable", () => {
+  const { headers } = readJson("../../vercel.json");
+  const all = Object.fromEntries(
+    headers.find((rule) => rule.source === "/(.*)").headers.map((h) => [h.key, h.value]),
+  );
+  const csp = all["Content-Security-Policy"];
+  for (const directive of [
+    "default-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "connect-src 'self'",
+  ]) {
+    assert.ok(csp.includes(directive), `CSP misses ${directive}`);
+  }
+  assert.doesNotMatch(csp, /unsafe-eval/);
+  assert.equal(all["X-Content-Type-Options"], "nosniff");
+  assert.equal(all["X-Frame-Options"], "DENY");
+  assert.ok(all["Referrer-Policy"]);
+  assert.ok(all["Permissions-Policy"]);
+
+  // no-store would keep Chrome from restoring pages from the back/forward cache.
+  const pages = headers.find((rule) => rule.source === "/((?!_next/static/).*)");
+  const cache = pages.headers.find((h) => h.key === "Cache-Control").value;
+  assert.doesNotMatch(cache, /no-store/);
+  // Hashed bundles keep the platform's immutable caching.
+  assert.ok(!new RegExp(`^${pages.source.replace("/(", "/(?:")}$`).test("/_next/static/chunks/a.js"));
+});
