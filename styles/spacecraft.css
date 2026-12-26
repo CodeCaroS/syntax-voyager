@@ -689,7 +689,7 @@ input,
 
 .galaxy-page .universe-controls {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) repeat(6, auto);
+  grid-template-columns: minmax(180px, 1fr) repeat(3, auto);
   border-color: var(--line);
   background: #07100f;
   box-shadow: none;
@@ -1026,6 +1026,12 @@ input,
     );
   backdrop-filter: blur(2px);
   animation: explorer-ui-static 420ms steps(2, end) infinite;
+}
+
+.universe-shell[data-motion-paused="true"] *,
+.universe-shell[data-motion-paused="true"] *::before,
+.universe-shell[data-motion-paused="true"] *::after {
+  animation-play-state: paused;
 }
 
 .navigator-steps,
@@ -2938,6 +2944,24 @@ input,
   font: 11px/1 var(--font-mono);
 }
 
+/* The select says the galaxy's name already; without the label, the controls
+   stay clear of the flight status and fit on one line on phones. */
+@media (max-width: 1440px) {
+  .galaxy-picker span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .galaxy-page .universe-controls .galaxy-picker {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 1180px) {
   .article-topbar::after {
     display: none;
@@ -3119,7 +3143,7 @@ input,
     bottom: auto;
     left: 18px;
     z-index: 7;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     width: auto;
     margin: 0;
   }
@@ -3147,6 +3171,10 @@ input,
     padding: 9px 4px;
     font-size: 10px;
     line-height: 1.25;
+  }
+
+  .galaxy-page .universe-controls > button {
+    min-width: 52px;
   }
 
   .navigator-steps::before {
@@ -3786,8 +3814,16 @@ input,
   }
 
   .voyage-shell[data-view="panel"] .ai-transparency-notice {
-    right: 10px;
-    bottom: 10px;
+    /* At the end of the page: a fixed badge covers lesson text on a phone. */
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 0 10px 14px;
+  }
+
+  .voyage-shell[data-view="panel"] .ai-transparency-copy {
+    right: auto;
+    left: 0;
   }
 
   .starmap-underlay .universe-canvas {

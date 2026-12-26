@@ -124,6 +124,10 @@ export function SearchExplorer({
     pointerY: 0,
   });
   const reducedMotionRef = useRef(false);
+  // Stops everything that moves by itself. Flights the learner starts still run.
+  const [motionPaused, setMotionPaused] = useState(false);
+  const motionPausedRef = useRef(false);
+  const motionClockRef = useRef(0);
   // While the galaxy is only the blurred backdrop behind a lesson, Mission
   // Control or the lab, the canvas draws one frame and then stops, so reading
   // a page costs no animation work. wakeCanvasRef restarts the loop.
@@ -707,6 +711,10 @@ export function SearchExplorer({
       const frameDuration =
         previousFrameTime === 0 ? 0 : Math.min(time - previousFrameTime, 32);
       previousFrameTime = time;
+      const motionPaused = motionPausedRef.current;
+      // Clock of the idle motion: stands still while the learner paused it.
+      if (!motionPaused) motionClockRef.current += frameDuration;
+      const motionTime = motionClockRef.current;
       const focusedSunTarget = selectedIdRef.current || warp.targetId ? 1 : 0;
       const fadeEase = motionReduced
         ? 1
@@ -735,9 +743,9 @@ export function SearchExplorer({
         const ease = motionReduced ? 1 : 0.075;
         view.rotationX += (view.targetX - view.rotationX) * ease;
         view.rotationY += (view.targetY - view.rotationY) * ease;
-        if (!view.dragging) {
+        if (!view.dragging && !motionPaused) {
           const orbitHeight =
-            -0.12 + Math.sin(time * 0.00035 * motionScale) * 0.12;
+            -0.12 + Math.sin(motionTime * 0.00035 * motionScale) * 0.12;
           view.targetX += (orbitHeight - view.targetX) * 0.003;
         }
       }
@@ -760,11 +768,11 @@ export function SearchExplorer({
         warpIntensity * (galaxyTransition.active ? 1.8 : 1);
       flightDistance +=
         frameDuration *
-        (0.00032 + starfieldWarp * 0.00135) *
+        ((motionPaused ? 0 : 0.00032) + starfieldWarp * 0.00135) *
         motionScale;
       orbitPhase +=
         frameDuration *
-        (0.00022 + warpIntensity * 0.00018) *
+        ((motionPaused ? 0 : 0.00022) + warpIntensity * 0.00018) *
         motionScale;
 
       const focusBlend = warpProgress * warpProgress * (3 - 2 * warpProgress);
@@ -796,7 +804,7 @@ export function SearchExplorer({
 
       context.fillStyle = "#030706";
       context.fillRect(0, 0, width, height);
-      const nebulaTime = motionReduced ? 0 : time;
+      const nebulaTime = motionReduced ? 0 : motionTime;
       for (const [index, cloud] of nebulaClouds.entries()) {
         const cloudX =
           width *
@@ -923,7 +931,7 @@ export function SearchExplorer({
           : 0.55 +
             0.45 *
               Math.sin(
-                time * (0.0008 + star.seed * 0.002) + star.seed * 31,
+                motionTime * (0.0008 + star.seed * 0.002) + star.seed * 31,
               );
         const alpha =
           twinkle * (0.18 + star.seed * 0.36 + progress * 0.18);
@@ -959,7 +967,7 @@ export function SearchExplorer({
           : 0.55 +
             0.45 *
               Math.sin(
-                time * (0.0008 + star.seed * 0.002) + star.seed * 31,
+                motionTime * (0.0008 + star.seed * 0.002) + star.seed * 31,
               );
         const alpha =
           clamp(0.2 + point.scale * 0.34, 0.18, 0.82) * twinkle;
@@ -1075,7 +1083,7 @@ export function SearchExplorer({
         if (focus > 0.01) {
           const solarPulse = motionReduced
             ? 1
-            : 1 + Math.sin(time * 0.0035) * 0.06;
+            : 1 + Math.sin(motionTime * 0.0035) * 0.06;
           const coronaRadius = radius * 3.8 * solarPulse;
           const corona = context.createRadialGradient(
             node.x,
@@ -1126,7 +1134,7 @@ export function SearchExplorer({
 
             context.save();
             context.translate(node.x, node.y);
-            context.rotate(time * 0.00008);
+            context.rotate(motionTime * 0.00008);
             context.strokeStyle = `rgba(${red}, ${green}, ${blue}, ${focus * 0.22})`;
             context.lineWidth = 0.8;
             for (let ray = 0; ray < 12; ray += 1) {
@@ -1285,7 +1293,7 @@ export function SearchExplorer({
           }
 
           const tagAngleFor = (index: number) =>
-            planetOrbitAngle(index, time, motionReduced);
+            planetOrbitAngle(index, motionTime, motionReduced);
           const visibleTagLabels = new Set(
             node.article.tags
               .map((_, index) => ({
@@ -1684,7 +1692,11 @@ export function SearchExplorer({
       {active ? (
         <h1 className="sr-only">Syntax Voyager knowledge galaxy</h1>
       ) : null}
-      <div className="universe-shell" data-journey={journeyPhase}>
+      <div
+        className="universe-shell"
+        data-journey={journeyPhase}
+        data-motion-paused={motionPaused}
+      >
         <canvas
           ref={canvasRef}
           className="universe-canvas"
@@ -1772,7 +1784,7 @@ export function SearchExplorer({
         >
           {gateRequested ? (
             <Suspense fallback={null}>
-              <BlackHoleGate view={viewRef} />
+              <BlackHoleGate view={viewRef} clock={motionClockRef} />
             </Suspense>
           ) : null}
           <span className="galaxy-gate-singularity" aria-hidden="true" />
@@ -1987,6 +1999,16 @@ export function SearchExplorer({
             }}
           >
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              motionPausedRef.current = !motionPaused;
+              setMotionPaused(!motionPaused);
+            }}
+            aria-label={motionPaused ? "Resume motion" : "Pause motion"}
+          >
+            {motionPaused ? "Resume" : "Pause"}
           </button>
           <button
             type="button"

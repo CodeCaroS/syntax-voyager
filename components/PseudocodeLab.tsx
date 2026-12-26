@@ -173,7 +173,6 @@ export default function PseudocodeLab({
           <Link
             className="related-lesson-cta"
             href={`/articles/${challenge.relatedArticleId}`}
-            aria-label="Open related lesson"
           >
             <span>Related theory</span>
             <strong>Open related lesson</strong>

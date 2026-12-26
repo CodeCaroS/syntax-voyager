@@ -23,7 +23,8 @@ export default function LanguageBridge({ source }: { source: string }) {
             <button
               type="button"
               key={option.id}
-              aria-label={`Show ${option.longLabel}`}
+              // Starts with the visible label, so that voice control finds it.
+              aria-label={`${option.label}: Show ${option.longLabel}`}
               aria-pressed={language === option.id}
               onClick={() => setLanguage(option.id)}
             >

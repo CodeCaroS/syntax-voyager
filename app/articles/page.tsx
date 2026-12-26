@@ -84,7 +84,9 @@ export default function LessonIndexPage() {
             <ol>
               {sector.lessons.map((article) => (
                 <li key={article.id}>
-                  <Link href={`/articles/${article.id}`}>
+                  {/* Every lesson is on this page: prefetching them all
+                      would load about a megabyte nobody asked for. */}
+                  <Link href={`/articles/${article.id}`} prefetch={false}>
                     <span className="lesson-index-order" aria-hidden="true">
                       {article.order.toString().padStart(2, "0")}
                     </span>
