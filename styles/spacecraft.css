@@ -1034,6 +1034,14 @@ input,
   animation-play-state: paused;
 }
 
+/* The flash after a passed gate plays once and still has to finish. */
+.universe-shell[data-motion-paused="true"] .galaxy-entry,
+.universe-shell[data-motion-paused="true"] .galaxy-entry *,
+.universe-shell[data-motion-paused="true"] .galaxy-entry *::before,
+.universe-shell[data-motion-paused="true"] .galaxy-entry *::after {
+  animation-play-state: running;
+}
+
 .navigator-steps,
 .galaxy-page .node-inspector {
   background-color: rgba(7, 16, 15, 0.5);
@@ -1044,6 +1052,11 @@ input,
   animation:
     node-profile-arrival 560ms cubic-bezier(0.2, 0.75, 0.2, 1),
     explorer-ui-static 420ms steps(2, end) infinite;
+}
+
+.universe-shell[data-motion-paused="true"][data-journey="arrived"]
+  .node-inspector {
+  animation-play-state: running, paused;
 }
 
 /* Panels people read (search, results, node profile) stay still and nearly
@@ -3819,6 +3832,14 @@ input,
     right: auto;
     bottom: auto;
     margin: 0 10px 14px;
+  }
+
+  html:has(.voyage-shell[data-view="panel"]) {
+    scroll-padding-bottom: 0;
+  }
+
+  .voyage-shell[data-view="panel"] .starmap-view-layer {
+    padding-bottom: 14px;
   }
 
   .voyage-shell[data-view="panel"] .ai-transparency-copy {

@@ -1778,8 +1778,8 @@ export function SearchExplorer({
             activeGate && nextGalaxy
               ? gateLocked
                 ? `Black hole locked: ${gateProgressLabel}`
-                : `Open black hole test to unlock ${nextGalaxy.title}`
-              : "All galaxy gates cleared"
+                : `Black hole test ${galaxies[gateIndex].callSign} → ${nextGalaxy.callSign}: unlock ${nextGalaxy.title}`
+              : "Gates cleared All galaxies online"
           }
         >
           {gateRequested ? (

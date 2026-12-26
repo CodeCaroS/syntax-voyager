@@ -31,21 +31,30 @@ for (const width of [1280, 360]) {
   }
 }
 
-test("the learner can pause the moving starmap", async ({ page }) => {
-  // The test settings ask for reduced motion, where planets still drift.
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  const frame = () =>
-    page
-      .locator(".universe-canvas")
-      .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
-  await page.getByRole("button", { name: "Pause motion" }).click();
-  // The view eases into place once after the click.
-  await page.waitForTimeout(1000);
-  const paused = await frame();
-  await page.waitForTimeout(500);
-  expect(await frame()).toBe(paused);
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(`the learner can pause the starmap, motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    // Even with reduced motion the planets drift slowly.
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/");
+    await expect(page.locator('[aria-busy="false"]').first()).toBeVisible();
+    const frame = () =>
+      page
+        .locator(".universe-canvas")
+        .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+    await page.getByRole("button", { name: "Pause motion" }).click();
+    const resume = page.getByRole("button", { name: "Resume motion" });
+    await expect(resume).toBeVisible();
+    // The view may still ease into place, then every frame is the same.
+    await expect(async () => {
+      const before = await frame();
+      await page.waitForTimeout(400);
+      expect(await frame()).toBe(before);
+    }).toPass({ timeout: 15_000 });
+    const paused = await frame();
 
-  await page.getByRole("button", { name: "Resume motion" }).click();
-  await expect.poll(frame).not.toBe(paused);
-});
+    await resume.click();
+    await expect.poll(frame).not.toBe(paused);
+  });
+}
