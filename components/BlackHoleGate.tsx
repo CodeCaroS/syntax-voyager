@@ -280,9 +280,11 @@ interface BlackHoleGateProps {
       zoom: number;
     };
   };
+  /** Milliseconds of idle motion; stands still while the learner paused it. */
+  clock: { current: number };
 }
 
-export default function BlackHoleGate({ view }: BlackHoleGateProps) {
+export default function BlackHoleGate({ view, clock }: BlackHoleGateProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -465,10 +467,10 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       "(prefers-reduced-motion: reduce)",
     );
 
-    const draw = (frameTime: number) => {
+    const draw = () => {
       // Reduced motion: the camera still follows the galaxy view, but the
       // accretion disc and particles stop swirling.
-      const time = reducedMotionQuery.matches ? 0 : frameTime * 0.001;
+      const time = reducedMotionQuery.matches ? 0 : clock.current * 0.001;
       const galaxyView = view.current;
       const pitch = 0.28 + (galaxyView.rotationX + 0.12) * 0.7;
       const zoomDistance =
@@ -513,8 +515,8 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       renderer.render(finalScene, camera);
     };
 
-    const animate = (frameTime: number) => {
-      draw(frameTime);
+    const animate = () => {
+      draw();
       animationFrame = window.requestAnimationFrame(animate);
     };
 
@@ -533,12 +535,12 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
     };
 
     resize();
-    draw(0);
+    draw();
     canvas.dataset.ready = "true";
 
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      if (animationFrame === 0) draw(performance.now());
+      if (animationFrame === 0) draw();
     });
     resizeObserver.observe(canvas);
     const intersectionObserver = new IntersectionObserver(([entry]) => {
@@ -571,7 +573,7 @@ export default function BlackHoleGate({ view }: BlackHoleGateProps) {
       // StrictMode remounts and HMR do not pile up live contexts.
       renderer.forceContextLoss();
     };
-  }, [view]);
+  }, [view, clock]);
 
   return (
     <canvas
