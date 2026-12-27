@@ -260,6 +260,57 @@ test("passing a black hole test warps directly to the next galaxy", async ({
   await expect(transition).toHaveAttribute("data-active", "false", {
     timeout: 2_000,
   });
+  await expect(page.getByLabel("Visit galaxy")).toBeFocused();
+});
+
+test("the focus stays on a visible element in the galaxy", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".explorer")).toHaveAttribute("aria-busy", "false");
+  const heading = page.locator(".node-inspector h2");
+  const picker = page.getByLabel("Visit galaxy");
+
+  await page.getByLabel("Choose a coordinate").fill("Loops");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(heading).toHaveText("Loops");
+  await expect(heading).toBeFocused();
+
+  // The lesson that is open already.
+  await page.getByLabel("Choose a coordinate").fill("Loops");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(heading).toBeFocused();
+
+  const connection = page.locator(".node-connections button").first();
+  const title = await connection.locator("strong").innerText();
+  await connection.press("Enter");
+  await expect(heading).toHaveText(title);
+  await expect(heading).toBeFocused();
+
+  await page
+    .getByRole("button", {
+      name: "Unselect star and return to galaxy overview",
+    })
+    .press("Enter");
+  await expect(page.locator(".node-inspector")).toHaveCount(0);
+  await expect(picker).toBeFocused();
+
+  // Escape closes the node profile that has the focus.
+  const search = page.getByLabel("Choose a coordinate");
+  await search.fill("Loops");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(heading).toHaveCount(0);
+  await expect(picker).toBeFocused();
+
+  // Someone who goes on during the flight is left alone.
+  await search.fill("Loops");
+  await page.getByRole("button", { name: "Loops" }).first().press("Enter");
+  await search.focus();
+  await expect(heading).toHaveText("Loops");
+  await expect(search).toBeFocused();
 });
 
 test("galaxy selection completes when animation frames stall", async ({
@@ -364,6 +415,51 @@ test("the simulator exposes pass, failure, stepping, and persisted results", asy
   await page.getByRole("button", { name: "Reset code" }).click();
   await page.getByRole("button", { name: "Step instruction" }).click();
   await expect(page.getByText("Trace ready")).toBeVisible();
+});
+
+test("stepping reaches a mistake and names its line", async ({ page }) => {
+  await page.goto("/lab");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByLabel("Pseudocode program")
+    .fill("SET count TO 3\nDISPLAY count\nDISPLAY cuont");
+  const step = page.getByRole("button", { name: "Step instruction" });
+  const trace = page.locator(".runtime-trace");
+
+  await step.click();
+  await step.click();
+  await expect(trace.locator("code")).toHaveText("DISPLAY count");
+  await expect(trace).toContainText("Line 2");
+  await expect(trace).not.toContainText("Unknown variable");
+  await expect(page.getByText("Trace ready")).toBeVisible();
+
+  await step.click();
+  await expect(trace).toContainText('Line 3: Unknown variable "cuont"');
+  await expect(trace.locator("code")).toHaveText("DISPLAY cuont");
+  await expect(page.getByText("Check failed")).toBeVisible();
+});
+
+test("a text that doubles forever and endless recursion end with a sentence", async ({
+  page,
+}) => {
+  await page.goto("/lab");
+  await page.waitForLoadState("networkidle");
+  const editor = page.getByLabel("Pseudocode program");
+  const run = page.getByRole("button", { name: "Run simulation" });
+  const trace = page.locator(".runtime-trace");
+
+  await editor.fill(
+    'SET message TO "ha"\nWHILE TRUE\n    SET message TO message + message\nEND WHILE',
+  );
+  await run.click();
+  await expect(trace).toContainText("more than 10000 characters");
+
+  await editor.fill(
+    "FUNCTION sum(n)\n    RETURN n + sum(n - 1)\nEND FUNCTION\nDISPLAY sum(5)",
+  );
+  await run.click();
+  await expect(trace).toContainText("sum called itself 100 times");
+  await expect(trace.locator("li")).toHaveCount(101);
 });
 
 test("the simulator confirms before replacing edited code", async ({ page }) => {

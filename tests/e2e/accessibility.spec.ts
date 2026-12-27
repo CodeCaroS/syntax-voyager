@@ -1,11 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-for (const width of [1280, 360]) {
+for (const width of [1280, 320]) {
   for (const route of [
     "/",
     "/articles",
     "/articles/values-and-variables",
+    // Long code lines, which scroll sideways on a phone.
+    "/articles/conditions",
+    "/articles/workflows-and-state-machines",
     "/mission-control",
     "/lab",
   ]) {

@@ -60,7 +60,7 @@ TEST "an open task can start"
     SET result TO start_task(task)
 
     ASSERT result IS NOT ERROR
-    ASSERT result.value.status IS EQUAL TO "in_progress"
+    ASSERT result.status IS EQUAL TO "in_progress"
 END TEST
 ```
 

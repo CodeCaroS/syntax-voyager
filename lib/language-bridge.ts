@@ -53,7 +53,8 @@ export function isPseudocodeSource(source: string) {
 }
 
 // The guide also allows free notation such as `SAVE task` or `IS MISSING`. It
-// has no counterpart in a real language, so the bridge gives up on it.
+// has no counterpart in a real language, so the bridge gives up on it. It also
+// gives up where the translation would do something else than the pseudocode.
 class Untranslatable extends Error {}
 
 function tokenize(source: string): Token[] {
@@ -309,13 +310,102 @@ function printName(name: string, language: TargetLanguage) {
   return reservedNames[language].test(name) ? `${name}_` : name;
 }
 
+type Kind = "text" | "number" | "boolean" | "list" | "record";
+
+/** What a value certainly is. Parameters and calls stay unknown. */
+function kindOf(
+  expression: Expression,
+  kinds: ReadonlyMap<string, Kind | undefined>,
+): Kind | undefined {
+  switch (expression.kind) {
+    case "literal":
+      return expression.value.startsWith('"') ? "text" : "number";
+    case "constant":
+      return expression.value === "NOTHING" ? undefined : "boolean";
+    case "name":
+      return kinds.get(expression.name);
+    case "group":
+      return kindOf(expression.value, kinds);
+    case "length":
+    case "negative":
+      return "number";
+    case "not":
+      return "boolean";
+    case "binary": {
+      if (["-", "*", "/"].includes(expression.operator)) return "number";
+      if (expression.operator !== "+") return "boolean";
+      const left = kindOf(expression.left, kinds);
+      const right = kindOf(expression.right, kinds);
+      if (left === "text" || right === "text") return "text";
+      return left === "number" && right === "number" ? "number" : undefined;
+    }
+    case "list":
+    case "record":
+      return expression.kind;
+    default:
+      return undefined;
+  }
+}
+
+/** What every item of a list certainly is. */
+function kindOfItems(
+  list: Expression,
+  kinds: ReadonlyMap<string, Kind | undefined>,
+) {
+  if (list.kind !== "list") return undefined;
+  const [kind, ...others] = new Set(
+    list.items.map((item) => kindOf(item, kinds)),
+  );
+  return others.length ? undefined : kind;
+}
+
+type PrintContext = {
+  language: TargetLanguage;
+  kinds: ReadonlyMap<string, Kind | undefined>;
+};
+
+/** Pseudocode counts positions from 1, the other languages from 0. */
+function printKey(
+  { object, key }: Extract<Expression, { kind: "index" }>,
+  context: PrintContext,
+  indentation: string,
+) {
+  const print = (value: Expression) =>
+    printExpression(value, context, indentation);
+  // Whether to count from 0 depends on what the key turns out to be.
+  if (kindOf(object, context.kinds) !== "record" && !kindOf(key, context.kinds))
+    throw new Untranslatable();
+  if (!isPosition({ object, key }, context.kinds)) return print(key);
+  if (key.kind === "literal") return String(Number(key.value) - 1);
+  if (
+    key.kind === "binary" &&
+    key.operator === "+" &&
+    key.right.kind === "literal" &&
+    key.right.value === "1"
+  )
+    return print(key.left);
+  return `${print(key)} - 1`;
+}
+
+function isPosition(
+  { object, key }: { object: Expression; key: Expression },
+  kinds: ReadonlyMap<string, Kind | undefined>,
+) {
+  return kindOf(object, kinds) !== "record" && kindOf(key, kinds) === "number";
+}
+
+function isNothing(expression: Expression) {
+  return expression.kind === "constant" && expression.value === "NOTHING";
+}
+
 function printExpression(
   expression: Expression,
-  language: TargetLanguage,
+  context: PrintContext,
   indentation: string,
 ): string {
+  const { language, kinds } = context;
   const print = (value: Expression, indent = indentation) =>
-    printExpression(value, language, indent);
+    printExpression(value, context, indent);
   const collection = (
     open: string,
     close: string,
@@ -331,7 +421,10 @@ function printExpression(
 
   switch (expression.kind) {
     case "literal":
-      return expression.value;
+      // PHP would look for a variable after "$".
+      return language === "php"
+        ? expression.value.replaceAll("$", "\\$")
+        : expression.value;
     case "constant":
       return constants[language][expression.value];
     case "name":
@@ -347,7 +440,7 @@ function printExpression(
     }
     case "index": {
       const object = print(expression.object);
-      const key = print(expression.key);
+      const key = printKey(expression, context, indentation);
       return language === "java" ? `${object}.get(${key})` : `${object}[${key}]`;
     }
     case "call": {
@@ -367,7 +460,9 @@ function printExpression(
     case "group":
       return `(${print(expression.value)})`;
     case "negative":
-      return `-${print(expression.value)}`;
+      return expression.value.kind === "negative"
+        ? `-(${print(expression.value)})`
+        : `-${print(expression.value)}`;
     case "not": {
       const value = print(expression.value);
       if (language === "python") return `not ${value}`;
@@ -380,7 +475,28 @@ function printExpression(
           ? { AND: "and", OR: "or" }
           : { AND: "&&", OR: "||" };
       const operator = words[expression.operator] ?? expression.operator;
-      return `${print(expression.left)} ${operator} ${print(expression.right)}`;
+      const { left, right } = expression;
+      const sides = [kindOf(left, kinds), kindOf(right, kinds)];
+      if (sides.includes("text")) {
+        if (operator === "+" && language === "php")
+          return `${print(left)} . ${print(right)}`;
+        if (operator === "+" && language === "python")
+          return [left, right]
+            .map((side, index) =>
+              sides[index] === "text" ? print(side) : `str(${print(side)})`,
+            )
+            .join(" + ");
+        // In Java "==" asks whether both are the same object.
+        if (
+          language === "java" &&
+          ["==", "!="].includes(operator) &&
+          ![left, right].some(isNothing)
+        ) {
+          const object = left.kind === "binary" ? `(${print(left)})` : print(left);
+          return `${operator === "!=" ? "!" : ""}${object}.equals(${print(right)})`;
+        }
+      }
+      return `${print(left)} ${operator} ${print(right)}`;
     }
     case "list": {
       if (language === "java" && !expression.items.length)
@@ -396,9 +512,7 @@ function printExpression(
         // Map.of takes ten pairs and no null.
         if (
           expression.fields.length > 10 ||
-          expression.fields.some(
-            ({ value }) => value.kind === "constant" && value.value === "NOTHING",
-          )
+          expression.fields.some(({ value }) => isNothing(value))
         )
           throw new Untranslatable();
       }
@@ -428,21 +542,25 @@ function isAssignable(target: Expression) {
 
 type Block = "IF" | "WHILE" | "FOR" | "FUNCTION";
 
+/** Every function has its own names. */
+type Scope = { declared: Set<string>; kinds: Map<string, Kind | undefined> };
+
 type TranslationState = {
   language: TargetLanguage;
-  declared: Set<string>;
+  scopes: Scope[];
   blocks: Array<{ kind: Block; hasElse: boolean; isEmpty: boolean }>;
 };
 
 function translateStatement(
   source: string,
   indentation: string,
-  { language, declared, blocks }: TranslationState,
+  { language, scopes, blocks }: TranslationState,
 ): string {
+  const { declared, kinds } = scopes[scopes.length - 1];
   const reader = new StatementReader(source);
   const terminator = language === "python" ? "" : ";";
   const print = (expression: Expression) =>
-    printExpression(expression, language, indentation);
+    printExpression(expression, { language, kinds }, indentation);
   // PHP variables start with "$", so only function names can clash there.
   const readName = (isFunction = false) => {
     const name = reader.name();
@@ -468,6 +586,7 @@ function translateStatement(
     reader.expect(current.kind);
     reader.end();
     blocks.pop();
+    if (current.kind === "FUNCTION") scopes.pop();
     return language === "python" ? pass.trimEnd() : line("}");
   }
 
@@ -508,14 +627,12 @@ function translateStatement(
         value = `new HashMap<>(${value})`;
       if (target.kind === "field")
         return line(`${print(target.object)}.put("${target.name}", ${value});`);
-      if (target.kind === "index") {
-        const isPosition =
-          target.key.kind === "literal" && /^\d/.test(target.key.value);
+      if (target.kind === "index")
         return line(
-          `${print(target.object)}.${isPosition ? "set" : "put"}(${print(target.key)}, ${value});`,
+          `${print(target.object)}.${isPosition(target, kinds) ? "set" : "put"}(${printKey(target, { language, kinds }, indentation)}, ${value});`,
         );
-      }
     }
+    if (target.kind === "name") kinds.set(target.name, kindOf(expression, kinds));
     if (target.kind !== "name" || language === "python" || language === "php")
       return line(`${print(target)} = ${value}${terminator}`);
     const declaration = declared.has(target.name)
@@ -547,6 +664,7 @@ function translateStatement(
     reader.end();
     const isNew = !declared.has(variable);
     declared.add(variable);
+    kinds.set(variable, "text");
     if (language === "python") return line(`${name} = input(${prompt})`);
     if (language === "php") return line(`$${name} = readline(${prompt});`);
     if (language === "java")
@@ -577,7 +695,9 @@ function translateStatement(
   if (reader.take("FOR EACH")) {
     const name = readName();
     reader.expect("IN");
-    const values = print(lastExpression());
+    const list = lastExpression();
+    const values = print(list);
+    kinds.set(name, kindOfItems(list, kinds));
     open("FOR");
     if (language === "python") return line(`for ${name} in ${values}:`);
     if (language === "php") return line(`foreach (${values} as $${name}) {`);
@@ -594,6 +714,7 @@ function translateStatement(
     const start = print(reader.expression());
     reader.expect("TO");
     const end = print(lastExpression());
+    kinds.set(name, "number");
     open("FOR");
     if (language === "python")
       return line(`for ${name} in range(${start}, ${end} + 1):`);
@@ -609,8 +730,14 @@ function translateStatement(
     const name = readName(true);
     reader.expect("(");
     const parameters: string[] = [];
+    const local: Scope = { declared: new Set(), kinds: new Map(kinds) };
     while (!reader.take(")")) {
-      parameters.push(readName());
+      const parameter = reader.name();
+      parameters.push(
+        language === "php" ? parameter : printName(parameter, language),
+      );
+      local.declared.add(parameter);
+      local.kinds.delete(parameter);
       if (!reader.take(",")) {
         reader.expect(")");
         break;
@@ -618,6 +745,7 @@ function translateStatement(
     }
     reader.end();
     open("FUNCTION");
+    scopes.push(local);
     const list = (prefix: string) =>
       parameters.map((parameter) => `${prefix}${parameter}`).join(", ");
     if (language === "python") return line(`def ${name}(${list("")}):`);
@@ -666,25 +794,233 @@ function logicalLines(source: string) {
   return lines;
 }
 
+type Line = { indentation: string; code: string; isComment: boolean };
+
+type CodeBlock = { line: number; bound: Set<string> };
+
+type Variable = {
+  /** The blocks around the first SET, outermost first. */
+  blocks: CodeBlock[];
+  /** How many of these blocks also contain every other use. */
+  sharedDepth: number;
+  /** What each SET or READ puts into it. */
+  values: Array<{ kind: Kind | undefined; isWhole: boolean }>;
+};
+
+/**
+ * TypeScript and Java forget a name at the end of the block that declares it,
+ * pseudocode does not. Finds the names to declare before a block, by line.
+ */
+function findEarlyDeclarations(lines: Line[]) {
+  type FunctionScope = {
+    blocks: CodeBlock[];
+    parameters: Set<string>;
+    variables: Map<string, Variable>;
+    kinds: Map<string, Kind | undefined>;
+    /** Number variables that may hold a fraction. */
+    fractions: Set<string>;
+    /** The blocks around each use of a name that has no value yet. */
+    earlyUses: Map<string, CodeBlock[]>;
+    loopNames: Set<string>;
+  };
+  const newScope = (parameters: string[] = []): FunctionScope => ({
+    blocks: [],
+    parameters: new Set(parameters),
+    variables: new Map(),
+    kinds: new Map(),
+    fractions: new Set(),
+    earlyUses: new Map(),
+    loopNames: new Set(),
+  });
+  const commonDepth = (first: CodeBlock[], second: CodeBlock[]) => {
+    const different = first.findIndex((block, index) => block !== second[index]);
+    return different < 0 ? first.length : different;
+  };
+  const result = new Map<number, Array<{ name: string } & Variable>>();
+  const finish = ({ variables }: FunctionScope) => {
+    for (const [name, variable] of variables) {
+      const block = variable.blocks[variable.sharedDepth];
+      if (!block) continue;
+      result.set(block.line, [
+        ...(result.get(block.line) ?? []),
+        { name, ...variable },
+      ]);
+    }
+  };
+  const scopes = [newScope()];
+
+  const use = (name: string) => {
+    const { blocks, parameters, variables, loopNames, earlyUses } =
+      scopes[scopes.length - 1];
+    if (parameters.has(name) || blocks.some(({ bound }) => bound.has(name)))
+      return;
+    const variable = variables.get(name);
+    if (variable) {
+      variable.sharedDepth = Math.min(
+        variable.sharedDepth,
+        commonDepth(variable.blocks, blocks),
+      );
+      return;
+    }
+    // Only pseudocode still knows the name of a loop after the loop, and Java
+    // and PHP functions do not see the variables of the program around them.
+    if (
+      loopNames.has(name) ||
+      scopes.slice(0, -1).some((outer) => outer.variables.has(name))
+    )
+      throw new Untranslatable();
+    if (!earlyUses.has(name)) earlyUses.set(name, [...blocks]);
+  };
+
+  lines.forEach(({ code, isComment }, line) => {
+    if (!code || isComment) return;
+    const scope = scopes[scopes.length - 1];
+    const words = tokenize(code).filter(({ type }) => type !== "newline");
+    const first = words[0]?.value;
+    if (first === "END") {
+      if (words[1]?.value === "FUNCTION") finish(scopes.pop() ?? scope);
+      else
+        for (const name of scope.blocks.pop()?.bound ?? [])
+          scope.loopNames.add(name);
+      if (!scopes.length) throw new Untranslatable();
+      return;
+    }
+    if (first === "ELSE") {
+      const opened = scope.blocks.pop();
+      if (!opened) throw new Untranslatable();
+      scope.blocks.push({ line: opened.line, bound: new Set() });
+    }
+    if (first === "FUNCTION") {
+      scopes.push(
+        newScope(
+          words.slice(2).flatMap(({ type, value }) => (type === "word" ? value : [])),
+        ),
+      );
+      return;
+    }
+
+    const assigned =
+      code.match(/^SET\s+([a-z_][a-z0-9_]*)\s+TO\b/)?.[1] ??
+      code.match(/^READ\b[^]*\bINTO\s+([a-z_][a-z0-9_]*)$/)?.[1];
+    if (
+      assigned &&
+      !scope.parameters.has(assigned) &&
+      !scope.blocks.some(({ bound }) => bound.has(assigned))
+    ) {
+      const text = code.replace(/^SET\s+[a-z0-9_]+\s+TO\b/, "");
+      const kind =
+        first === "SET"
+          ? kindOf(new StatementReader(text).expression(), scope.kinds)
+          : "text";
+      const used = tokenize(text);
+      const isWhole = !used.some(
+        ({ type, value }) =>
+          (type === "number" && value.includes(".")) ||
+          (type === "symbol" && value === "/") ||
+          (type === "word" && scope.fractions.has(value)),
+      );
+      // The value is read before the name exists.
+      if (!scope.variables.has(assigned) && first === "SET")
+        used.forEach(({ type, value }, index) => {
+          if (type === "word" && value === assigned && used[index - 1]?.value !== ".")
+            use(value);
+        });
+      const early = scope.earlyUses.get(assigned);
+      const variable = scope.variables.get(assigned) ?? {
+        blocks: [...scope.blocks],
+        // Used above its first SET: a loop comes back to it with the old value.
+        sharedDepth: early
+          ? Math.max(
+              0,
+              Math.min(
+                commonDepth(scope.blocks, early),
+                scope.blocks.length - 1,
+              ),
+            )
+          : scope.blocks.length,
+        values: [],
+      };
+      variable.values.push({ kind, isWhole });
+      scope.variables.set(assigned, variable);
+      scope.kinds.set(assigned, kind);
+      if (!isWhole) scope.fractions.add(assigned);
+    }
+    words.forEach(({ type, value }, index) => {
+      const isField =
+        words[index - 1]?.value === "." || words[index + 1]?.value === ":";
+      if (type === "word" && !isField) use(value);
+    });
+
+    if (first === "FOR") {
+      const isEach = words[1]?.value === "EACH";
+      const name = words[isEach ? 2 : 1]?.value;
+      const list = isEach
+        ? new StatementReader(code.replace(/^FOR EACH\s+\S+\s+IN\b/, "")).expression()
+        : undefined;
+      scope.kinds.set(name, list ? kindOfItems(list, scope.kinds) : "number");
+      if (words.some(({ type, value }) => type === "number" && value.includes(".")))
+        scope.fractions.add(name);
+      scope.blocks.push({ line, bound: new Set([name]) });
+    } else if (first === "IF" || first === "WHILE")
+      scope.blocks.push({ line, bound: new Set() });
+  });
+  scopes.forEach(finish);
+  return result;
+}
+
+/** `String advice = null;`: Java needs a type when the value comes later. */
+function declareInJava(name: string, values: Variable["values"]) {
+  const [kind, ...others] = new Set(values.map((value) => value.kind));
+  if (!others.length) {
+    if (kind === "text") return `String ${name} = null;`;
+    if (kind === "boolean") return `boolean ${name} = false;`;
+    if (kind === "number")
+      return `${values.every(({ isWhole }) => isWhole) ? "int" : "double"} ${name} = 0;`;
+  }
+  return `Object ${name} = null;`;
+}
+
 /** Returns null when the source uses notation without a translation. */
 export function translatePseudocode(source: string, language: BridgeLanguage) {
   if (language === "pseudocode") return source;
   const state: TranslationState = {
     language,
-    declared: new Set(),
+    scopes: [{ declared: new Set(), kinds: new Map() }],
     blocks: [],
   };
   try {
-    const translated = logicalLines(source)
-      .map((line) => {
-        const trimmed = line.trim();
-        const indentation = line.match(/^[^\S\n]*/)?.[0] ?? "";
-        if (!trimmed) return "";
-        if (trimmed.startsWith("//"))
+    const lines = logicalLines(source).map((line) => ({
+      indentation: line.match(/^[^\S\n]*/)?.[0] ?? "",
+      code: line.trim(),
+      isComment: line.trim().startsWith("//"),
+    }));
+    const early = findEarlyDeclarations(lines);
+    if (language === "python" || language === "php") early.clear();
+    const translated = lines
+      .map(({ indentation, code, isComment }, index) => {
+        if (isComment)
           return language === "python"
-            ? `${indentation}#${trimmed.slice(2)}`
-            : `${indentation}${trimmed}`;
-        return translateStatement(trimmed, indentation, state);
+            ? `${indentation}#${code.slice(2)}`
+            : `${indentation}${code}`;
+        if (!code) return "";
+        const { declared } = state.scopes[state.scopes.length - 1];
+        const declarations = (early.get(index) ?? []).map(({ name, values }) => {
+          declared.add(name);
+          const printed = printName(name, language);
+          return `${indentation}${
+            language === "java"
+              ? declareInJava(printed, values)
+              : `let ${printed};`
+          }\n`;
+        });
+        const statement = translateStatement(code, indentation, state);
+        const returnsValue = lines
+          .slice(index, lines.findIndex((line, end) => end > index && line.code === "END FUNCTION"))
+          .some((line) => /^RETURN\s+\S/.test(line.code));
+        return (
+          declarations.join("") +
+          (returnsValue ? statement : statement.replace(/^static Object/, "static void"))
+        );
       })
       .filter((line, index, lines) => line || lines[index - 1])
       .join("\n")

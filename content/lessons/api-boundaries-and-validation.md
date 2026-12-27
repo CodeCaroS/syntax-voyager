@@ -121,13 +121,13 @@ FUNCTION handle_complete_task(raw_request)
         RETURN RESPONSE(400, parsed.message)
     END IF
 
-    SET result TO complete_task(parsed.value)
+    SET result TO complete_task(parsed)
 
     IF result IS ERROR THEN
         RETURN MAP ERROR TO RESPONSE(result)
     END IF
 
-    RETURN RESPONSE(200, result.value)
+    RETURN RESPONSE(200, result)
 END FUNCTION
 ```
 
@@ -231,7 +231,7 @@ FUNCTION handle_create_note(raw_request)
         RETURN MAP ERROR TO RESPONSE(result)
     END IF
 
-    RETURN RESPONSE(201, present_note(result.value))
+    RETURN RESPONSE(201, present_note(result))
 END FUNCTION
 ```
 

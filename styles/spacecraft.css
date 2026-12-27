@@ -2753,7 +2753,7 @@ input,
 }
 
 .simulation-brief dd[data-status="failed"],
-.runtime-error {
+.runtime-panel > .runtime-error {
   color: #ff8b85;
 }
 
@@ -2863,6 +2863,27 @@ input,
 .simulation-controls button:last-child:focus-visible {
   background: #b8dc40;
   color: #04100e;
+}
+
+.simulation-notation {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  color: #8ba19d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.simulation-notation summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.simulation-notation ul {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
 }
 
 .runtime-grid {

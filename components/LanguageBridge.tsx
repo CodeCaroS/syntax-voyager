@@ -33,7 +33,15 @@ export default function LanguageBridge({ source }: { source: string }) {
           ))}
         </span>
       </span>
-      <code data-language={language}>{translated}</code>
+      {/* Long lines scroll sideways, so the keyboard has to reach them. */}
+      <code
+        data-language={language}
+        role="group"
+        aria-label="Code example"
+        tabIndex={0}
+      >
+        {translated}
+      </code>
       {language !== "pseudocode" ? (
         <small>
           Concept translation · real projects may choose different types and

@@ -157,10 +157,12 @@ Now compare:
 ```text
 SET first TO "10"
 SET second TO "5"
+SET result TO first + second
 ```
 
-These are text values. Syntax Voyager does not assume that `+` converts or
-joins them. The program must first state the intended conversion.
+These are text values. `+` joins them, so the result is the text `"105"`. It
+never turns a text into a number. To calculate `15`, the program must first
+convert both texts.
 
 ## Convert explicitly
 
