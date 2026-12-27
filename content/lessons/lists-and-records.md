@@ -228,5 +228,5 @@ The program displays `Notebook` and `Cable`.
 - **Requires:** Data Types
 - **Requires:** Values and Variables
 - **Requires:** Loops
-- **Next:** Errors and Input Validation
+- **Next:** Functions
 

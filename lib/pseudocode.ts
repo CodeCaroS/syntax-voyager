@@ -115,6 +115,7 @@ const MAX_TRACE_FRAMES = 400;
 const MAX_LIST_ITEMS = 1_000;
 const MAX_CHARACTERS = 10_000;
 const MAX_CALL_DEPTH = 100;
+const MAX_NESTING = 100;
 
 function normalizeKeywords(code: string) {
   return code
@@ -348,12 +349,17 @@ function evaluateExpression(
   const tokens = tokenize(expression);
   let position = 0;
 
+  let nesting = 0;
+  // A text can be "]" as well.
+  const isNext = (symbol: string) =>
+    tokens[position]?.type !== "string" && tokens[position]?.value === symbol;
+
   const parseItems = (closing: string) => {
     const items: Evaluate[] = [];
-    while (tokens[position]?.value !== closing) {
+    while (!isNext(closing)) {
       items.push(parseBinary(0));
-      if (tokens[position]?.value === ",") position += 1;
-      else if (tokens[position]?.value !== closing)
+      if (isNext(",")) position += 1;
+      else if (!isNext(closing))
         throw new Error(`Expected "," or "${closing}"`);
     }
     position += 1;
@@ -361,6 +367,15 @@ function evaluateExpression(
   };
 
   const parsePrimary = (): Evaluate => {
+    nesting += 1;
+    if (nesting > MAX_NESTING)
+      throw new Error("This line is nested too deeply");
+    const value = readPrimary();
+    nesting -= 1;
+    return value;
+  };
+
+  const readPrimary = (): Evaluate => {
     const token = tokens[position];
     if (!token) throw new Error("Expected a value");
     position += 1;
@@ -381,7 +396,7 @@ function evaluateExpression(
       value = () => Number(token.value);
     } else if (token.value === "(") {
       value = parseBinary(0);
-      if (tokens[position]?.value !== ")") throw new Error('Expected ")"');
+      if (!isNext(")")) throw new Error('Expected ")"');
       position += 1;
     } else if (token.value === "[") {
       const items = parseItems("]");
@@ -402,7 +417,7 @@ function evaluateExpression(
       };
     } else if (["true", "false", "null"].includes(token.value)) {
       value = () => JSON.parse(token.value) as RuntimeValue;
-    } else if (tokens[position]?.value === "(") {
+    } else if (isNext("(")) {
       position += 1;
       const items = parseItems(")");
       value = () =>
@@ -418,11 +433,11 @@ function evaluateExpression(
       };
     }
 
-    while (tokens[position]?.type !== "string" && tokens[position]?.value === "[") {
+    while (isNext("[")) {
       position += 1;
       const list = value;
       const key = parseBinary(0);
-      if (tokens[position]?.value !== "]") throw new Error('Expected "]"');
+      if (!isNext("]")) throw new Error('Expected "]"');
       position += 1;
       value = () => readPosition(list(), key());
     }

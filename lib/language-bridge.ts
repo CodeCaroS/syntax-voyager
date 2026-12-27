@@ -53,7 +53,8 @@ export function isPseudocodeSource(source: string) {
 }
 
 // The guide also allows free notation such as `SAVE task` or `IS MISSING`. It
-// has no counterpart in a real language, so the bridge gives up on it.
+// has no counterpart in a real language, so the bridge gives up on it. It also
+// gives up where the translation would do something else than the pseudocode.
 class Untranslatable extends Error {}
 
 function tokenize(source: string): Token[] {
@@ -346,6 +347,18 @@ function kindOf(
   }
 }
 
+/** What every item of a list certainly is. */
+function kindOfItems(
+  list: Expression,
+  kinds: ReadonlyMap<string, Kind | undefined>,
+) {
+  if (list.kind !== "list") return undefined;
+  const [kind, ...others] = new Set(
+    list.items.map((item) => kindOf(item, kinds)),
+  );
+  return others.length ? undefined : kind;
+}
+
 type PrintContext = {
   language: TargetLanguage;
   kinds: ReadonlyMap<string, Kind | undefined>;
@@ -359,6 +372,9 @@ function printKey(
 ) {
   const print = (value: Expression) =>
     printExpression(value, context, indentation);
+  // Whether to count from 0 depends on what the key turns out to be.
+  if (kindOf(object, context.kinds) !== "record" && !kindOf(key, context.kinds))
+    throw new Untranslatable();
   if (!isPosition({ object, key }, context.kinds)) return print(key);
   if (key.kind === "literal") return String(Number(key.value) - 1);
   if (
@@ -376,6 +392,10 @@ function isPosition(
   kinds: ReadonlyMap<string, Kind | undefined>,
 ) {
   return kindOf(object, kinds) !== "record" && kindOf(key, kinds) === "number";
+}
+
+function isNothing(expression: Expression) {
+  return expression.kind === "constant" && expression.value === "NOTHING";
 }
 
 function printExpression(
@@ -401,7 +421,10 @@ function printExpression(
 
   switch (expression.kind) {
     case "literal":
-      return expression.value;
+      // PHP would look for a variable after "$".
+      return language === "php"
+        ? expression.value.replaceAll("$", "\\$")
+        : expression.value;
     case "constant":
       return constants[language][expression.value];
     case "name":
@@ -437,7 +460,9 @@ function printExpression(
     case "group":
       return `(${print(expression.value)})`;
     case "negative":
-      return `-${print(expression.value)}`;
+      return expression.value.kind === "negative"
+        ? `-(${print(expression.value)})`
+        : `-${print(expression.value)}`;
     case "not": {
       const value = print(expression.value);
       if (language === "python") return `not ${value}`;
@@ -458,11 +483,15 @@ function printExpression(
         if (operator === "+" && language === "python")
           return [left, right]
             .map((side, index) =>
-              sides[index] === "number" ? `str(${print(side)})` : print(side),
+              sides[index] === "text" ? print(side) : `str(${print(side)})`,
             )
             .join(" + ");
         // In Java "==" asks whether both are the same object.
-        if (language === "java" && ["==", "!="].includes(operator)) {
+        if (
+          language === "java" &&
+          ["==", "!="].includes(operator) &&
+          ![left, right].some(isNothing)
+        ) {
           const object = left.kind === "binary" ? `(${print(left)})` : print(left);
           return `${operator === "!=" ? "!" : ""}${object}.equals(${print(right)})`;
         }
@@ -483,9 +512,7 @@ function printExpression(
         // Map.of takes ten pairs and no null.
         if (
           expression.fields.length > 10 ||
-          expression.fields.some(
-            ({ value }) => value.kind === "constant" && value.value === "NOTHING",
-          )
+          expression.fields.some(({ value }) => isNothing(value))
         )
           throw new Untranslatable();
       }
@@ -667,9 +694,10 @@ function translateStatement(
 
   if (reader.take("FOR EACH")) {
     const name = readName();
-    kinds.delete(name);
     reader.expect("IN");
-    const values = print(lastExpression());
+    const list = lastExpression();
+    const values = print(list);
+    kinds.set(name, kindOfItems(list, kinds));
     open("FOR");
     if (language === "python") return line(`for ${name} in ${values}:`);
     if (language === "php") return line(`foreach (${values} as $${name}) {`);
@@ -775,7 +803,8 @@ type Variable = {
   blocks: CodeBlock[];
   /** How many of these blocks also contain every other use. */
   sharedDepth: number;
-  values: Array<Expression | null>;
+  /** What each SET or READ puts into it. */
+  values: Array<{ kind: Kind | undefined; isWhole: boolean }>;
 };
 
 /**
@@ -787,12 +816,26 @@ function findEarlyDeclarations(lines: Line[]) {
     blocks: CodeBlock[];
     parameters: Set<string>;
     variables: Map<string, Variable>;
+    kinds: Map<string, Kind | undefined>;
+    /** Number variables that may hold a fraction. */
+    fractions: Set<string>;
+    /** The blocks around each use of a name that has no value yet. */
+    earlyUses: Map<string, CodeBlock[]>;
+    loopNames: Set<string>;
   };
   const newScope = (parameters: string[] = []): FunctionScope => ({
     blocks: [],
     parameters: new Set(parameters),
     variables: new Map(),
+    kinds: new Map(),
+    fractions: new Set(),
+    earlyUses: new Map(),
+    loopNames: new Set(),
   });
+  const commonDepth = (first: CodeBlock[], second: CodeBlock[]) => {
+    const different = first.findIndex((block, index) => block !== second[index]);
+    return different < 0 ? first.length : different;
+  };
   const result = new Map<number, Array<{ name: string } & Variable>>();
   const finish = ({ variables }: FunctionScope) => {
     for (const [name, variable] of variables) {
@@ -807,18 +850,26 @@ function findEarlyDeclarations(lines: Line[]) {
   const scopes = [newScope()];
 
   const use = (name: string) => {
-    for (const { blocks, parameters, variables } of [...scopes].reverse()) {
-      if (parameters.has(name) || blocks.some(({ bound }) => bound.has(name)))
-        return;
-      const variable = variables.get(name);
-      if (!variable) continue;
-      const different = variable.blocks.findIndex(
-        (block, index) => block !== blocks[index],
+    const { blocks, parameters, variables, loopNames, earlyUses } =
+      scopes[scopes.length - 1];
+    if (parameters.has(name) || blocks.some(({ bound }) => bound.has(name)))
+      return;
+    const variable = variables.get(name);
+    if (variable) {
+      variable.sharedDepth = Math.min(
+        variable.sharedDepth,
+        commonDepth(variable.blocks, blocks),
       );
-      if (different >= 0)
-        variable.sharedDepth = Math.min(variable.sharedDepth, different);
       return;
     }
+    // Only pseudocode still knows the name of a loop after the loop, and Java
+    // and PHP functions do not see the variables of the program around them.
+    if (
+      loopNames.has(name) ||
+      scopes.slice(0, -1).some((outer) => outer.variables.has(name))
+    )
+      throw new Untranslatable();
+    if (!earlyUses.has(name)) earlyUses.set(name, [...blocks]);
   };
 
   lines.forEach(({ code, isComment }, line) => {
@@ -828,7 +879,9 @@ function findEarlyDeclarations(lines: Line[]) {
     const first = words[0]?.value;
     if (first === "END") {
       if (words[1]?.value === "FUNCTION") finish(scopes.pop() ?? scope);
-      else scope.blocks.pop();
+      else
+        for (const name of scope.blocks.pop()?.bound ?? [])
+          scope.loopNames.add(name);
       if (!scopes.length) throw new Untranslatable();
       return;
     }
@@ -854,19 +907,43 @@ function findEarlyDeclarations(lines: Line[]) {
       !scope.parameters.has(assigned) &&
       !scope.blocks.some(({ bound }) => bound.has(assigned))
     ) {
+      const text = code.replace(/^SET\s+[a-z0-9_]+\s+TO\b/, "");
+      const kind =
+        first === "SET"
+          ? kindOf(new StatementReader(text).expression(), scope.kinds)
+          : "text";
+      const used = tokenize(text);
+      const isWhole = !used.some(
+        ({ type, value }) =>
+          (type === "number" && value.includes(".")) ||
+          (type === "symbol" && value === "/") ||
+          (type === "word" && scope.fractions.has(value)),
+      );
+      // The value is read before the name exists.
+      if (!scope.variables.has(assigned) && first === "SET")
+        used.forEach(({ type, value }, index) => {
+          if (type === "word" && value === assigned && used[index - 1]?.value !== ".")
+            use(value);
+        });
+      const early = scope.earlyUses.get(assigned);
       const variable = scope.variables.get(assigned) ?? {
         blocks: [...scope.blocks],
-        sharedDepth: scope.blocks.length,
+        // Used above its first SET: a loop comes back to it with the old value.
+        sharedDepth: early
+          ? Math.max(
+              0,
+              Math.min(
+                commonDepth(scope.blocks, early),
+                scope.blocks.length - 1,
+              ),
+            )
+          : scope.blocks.length,
         values: [],
       };
-      variable.values.push(
-        first === "SET"
-          ? new StatementReader(
-              code.replace(/^SET\s+[a-z0-9_]+\s+TO\b/, ""),
-            ).expression()
-          : null,
-      );
+      variable.values.push({ kind, isWhole });
       scope.variables.set(assigned, variable);
+      scope.kinds.set(assigned, kind);
+      if (!isWhole) scope.fractions.add(assigned);
     }
     words.forEach(({ type, value }, index) => {
       const isField =
@@ -874,12 +951,17 @@ function findEarlyDeclarations(lines: Line[]) {
       if (type === "word" && !isField) use(value);
     });
 
-    if (first === "FOR")
-      scope.blocks.push({
-        line,
-        bound: new Set([words[words[1]?.value === "EACH" ? 2 : 1]?.value]),
-      });
-    else if (first === "IF" || first === "WHILE")
+    if (first === "FOR") {
+      const isEach = words[1]?.value === "EACH";
+      const name = words[isEach ? 2 : 1]?.value;
+      const list = isEach
+        ? new StatementReader(code.replace(/^FOR EACH\s+\S+\s+IN\b/, "")).expression()
+        : undefined;
+      scope.kinds.set(name, list ? kindOfItems(list, scope.kinds) : "number");
+      if (words.some(({ type, value }) => type === "number" && value.includes(".")))
+        scope.fractions.add(name);
+      scope.blocks.push({ line, bound: new Set([name]) });
+    } else if (first === "IF" || first === "WHILE")
       scope.blocks.push({ line, bound: new Set() });
   });
   scopes.forEach(finish);
@@ -887,19 +969,13 @@ function findEarlyDeclarations(lines: Line[]) {
 }
 
 /** `String advice = null;`: Java needs a type when the value comes later. */
-function declareInJava(
-  name: string,
-  values: Variable["values"],
-  kinds: ReadonlyMap<string, Kind | undefined>,
-) {
-  const [kind, ...others] = new Set(
-    values.map((value) => (value ? kindOf(value, kinds) : "text")),
-  );
+function declareInJava(name: string, values: Variable["values"]) {
+  const [kind, ...others] = new Set(values.map((value) => value.kind));
   if (!others.length) {
     if (kind === "text") return `String ${name} = null;`;
     if (kind === "boolean") return `boolean ${name} = false;`;
     if (kind === "number")
-      return `${JSON.stringify(values).includes(".") ? "double" : "int"} ${name} = 0;`;
+      return `${values.every(({ isWhole }) => isWhole) ? "int" : "double"} ${name} = 0;`;
   }
   return `Object ${name} = null;`;
 }
@@ -918,10 +994,8 @@ export function translatePseudocode(source: string, language: BridgeLanguage) {
       code: line.trim(),
       isComment: line.trim().startsWith("//"),
     }));
-    const early =
-      language === "typescript" || language === "java"
-        ? findEarlyDeclarations(lines)
-        : new Map<number, never[]>();
+    const early = findEarlyDeclarations(lines);
+    if (language === "python" || language === "php") early.clear();
     const translated = lines
       .map(({ indentation, code, isComment }, index) => {
         if (isComment)
@@ -929,18 +1003,23 @@ export function translatePseudocode(source: string, language: BridgeLanguage) {
             ? `${indentation}#${code.slice(2)}`
             : `${indentation}${code}`;
         if (!code) return "";
-        const { declared, kinds } = state.scopes[state.scopes.length - 1];
+        const { declared } = state.scopes[state.scopes.length - 1];
         const declarations = (early.get(index) ?? []).map(({ name, values }) => {
           declared.add(name);
           const printed = printName(name, language);
           return `${indentation}${
             language === "java"
-              ? declareInJava(printed, values, kinds)
+              ? declareInJava(printed, values)
               : `let ${printed};`
           }\n`;
         });
+        const statement = translateStatement(code, indentation, state);
+        const returnsValue = lines
+          .slice(index, lines.findIndex((line, end) => end > index && line.code === "END FUNCTION"))
+          .some((line) => /^RETURN\s+\S/.test(line.code));
         return (
-          declarations.join("") + translateStatement(code, indentation, state)
+          declarations.join("") +
+          (returnsValue ? statement : statement.replace(/^static Object/, "static void"))
         );
       })
       .filter((line, index, lines) => line || lines[index - 1])

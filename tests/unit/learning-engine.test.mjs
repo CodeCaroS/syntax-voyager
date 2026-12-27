@@ -329,6 +329,12 @@ test("the bridge is hidden for notation without a translation", () => {
     "IF ready THEN\n    DISPLAY 1",
     "DISPLAY 1\nEND IF",
     'SET visited TO SET("home")',
+    // Whether the key is a position is not known.
+    "FUNCTION pick(list, position)\n    RETURN list[position]\nEND FUNCTION",
+    "SET scores TO [1, 2]\nFOR EACH position IN places\n    DISPLAY scores[position]\nEND FOR",
+    // Other languages forget the name of a loop, and what a function may see.
+    "FOR i FROM 1 TO 3\n    DISPLAY i\nEND FOR\nDISPLAY i",
+    "SET count TO 5\nFUNCTION next()\n    SET count TO count + 1\n    RETURN count\nEND FUNCTION",
   ])
     assert.equal(canTranslate(source), false, source);
 });
@@ -563,4 +569,37 @@ test("no lesson comes before a lesson it requires", () => {
   for (const { id, order, prerequisites } of articles)
     for (const prerequisite of prerequisites)
       assert.ok(orders.get(prerequisite) < order, `${id} before ${prerequisite}`);
+});
+
+test("the bridge declares, compares and joins what each language needs", () => {
+  const java = (source) => translatePseudocode(source, "java");
+  assert.match(java('READ "Name?" INTO name\nIF name IS NOTHING THEN\n    DISPLAY 1\nEND IF'), /name == null/);
+  const inside = (first, second) =>
+    java(`${first}\nIF TRUE THEN\n    ${second}\nEND IF\nDISPLAY total`);
+  assert.match(inside("SET price TO 1.5", "SET total TO price * 2"), /^double total = 0;/m);
+  assert.match(inside("SET a TO 10", "SET total TO a / 4"), /^double total = 0;/m);
+  assert.match(inside("SET a TO 10", "SET total TO a + 1\n    SET total TO total + 1"), /^int total = 0;/m);
+  // A loop comes back to a name that is only set further down.
+  const loop =
+    "FOR EACH item IN [1, 2]\n    IF item IS EQUAL TO 2 THEN\n        DISPLAY last\n    END IF\n    SET last TO item\nEND FOR";
+  assert.match(translatePseudocode(loop, "typescript"), /^let last;\nfor/);
+  assert.match(java(loop), /^int last = 0;\nfor/);
+  assert.match(
+    translatePseudocode('FUNCTION report(score)\n    RETURN "Score: " + score\nEND FUNCTION', "python"),
+    /"Score: " \+ str\(score\)/,
+  );
+  assert.match(
+    translatePseudocode("SET a TO [5]\nFOR EACH position IN [1]\n    DISPLAY a[position]\nEND FOR", "python"),
+    /a\[position - 1\]/,
+  );
+  assert.match(translatePseudocode('DISPLAY "costs $price"', "php"), /"costs \\\$price"/);
+  assert.match(translatePseudocode("SET x TO 5\nDISPLAY - -x", "typescript"), /-\(-x\)/);
+});
+
+test("the simulator reads brackets inside texts and stops at deep nesting", () => {
+  assert.equal(executePseudocode('DISPLAY ["]", ")"]').error, undefined);
+  assert.match(
+    executePseudocode(`SET a TO ${"(".repeat(9000)}`).error,
+    /Line 1: This line is nested too deeply/,
+  );
 });

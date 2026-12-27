@@ -2,8 +2,8 @@
 
 This guide defines the notation used in introductory Syntax Voyager articles.
 It is designed for explaining programming concepts. The simulator runs the core of
-it and lists this part next to its editor; `READ`, records, and maps only appear
-in lessons.
+it and lists this part next to its editor. `READ`, records, maps, `IS NOTHING`,
+and `SET list[1] TO …` only appear in lessons.
 
 ## Principles
 

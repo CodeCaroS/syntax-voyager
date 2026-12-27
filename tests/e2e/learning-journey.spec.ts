@@ -294,6 +294,23 @@ test("the focus stays on a visible element in the galaxy", async ({ page }) => {
     .press("Enter");
   await expect(page.locator(".node-inspector")).toHaveCount(0);
   await expect(picker).toBeFocused();
+
+  // Escape closes the node profile that has the focus.
+  const search = page.getByLabel("Choose a coordinate");
+  await search.fill("Loops");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(heading).toHaveCount(0);
+  await expect(picker).toBeFocused();
+
+  // Someone who goes on during the flight is left alone.
+  await search.fill("Loops");
+  await page.getByRole("button", { name: "Loops" }).first().press("Enter");
+  await search.focus();
+  await expect(heading).toHaveText("Loops");
+  await expect(search).toBeFocused();
 });
 
 test("galaxy selection completes when animation frames stall", async ({

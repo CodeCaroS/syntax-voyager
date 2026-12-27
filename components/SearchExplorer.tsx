@@ -409,15 +409,24 @@ export function SearchExplorer({
   }, [galaxyEntryActive, reducedMotion]);
 
   // The pressed button disappears on arrival, so the focus goes to the node.
-  const focusNodeIdRef = useRef("");
+  // Someone who has moved on during the flight stays where they are.
+  const focusOnArrivalRef = useRef<{ id: string; from: Element | null }>(null);
   useEffect(() => {
     if (!selectedId) return;
-    if (focusNodeIdRef.current === selectedId) nodeHeadingRef.current?.focus();
-    focusNodeIdRef.current = "";
+    const request = focusOnArrivalRef.current;
+    focusOnArrivalRef.current = null;
+    const focused = document.activeElement;
+    if (
+      request?.id === selectedId &&
+      (focused === document.body || focused === request.from)
+    )
+      nodeHeadingRef.current?.focus();
   }, [selectedId]);
 
   const warpTo = useCallback(
     (requestedId: string) => {
+      if (focusOnArrivalRef.current?.id !== requestedId)
+        focusOnArrivalRef.current = null;
       const activeWarp = warpRef.current;
       if (!requestedId && !selectedIdRef.current && !activeWarp.active) return;
 
@@ -533,6 +542,9 @@ export function SearchExplorer({
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (gateDialogRef.current?.open) return;
       setQuery("");
+      // The node profile closes, and the focus would go with it.
+      if (document.activeElement?.closest(".node-inspector"))
+        galaxyPickerRef.current?.focus();
       warpTo("");
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1549,6 +1561,7 @@ export function SearchExplorer({
       warpCompletionTimerRef.current = null;
     }
     warpRef.current.active = false;
+    focusOnArrivalRef.current = null;
     setJourneyPhase("cruising");
   };
 
@@ -1586,7 +1599,7 @@ export function SearchExplorer({
       nodeHeadingRef.current?.focus();
       return;
     }
-    focusNodeIdRef.current = id;
+    focusOnArrivalRef.current = { id, from: document.activeElement };
     warpTo(id);
   };
 
