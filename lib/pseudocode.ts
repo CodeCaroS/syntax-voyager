@@ -111,6 +111,7 @@ interface Token {
 }
 
 const MAX_TRACE_FRAMES = 400;
+const MAX_LIST_ITEMS = 1_000;
 
 function normalizeKeywords(code: string) {
   return code
@@ -604,6 +605,23 @@ function displayValue(value: RuntimeValue): string {
   return String(value);
 }
 
+function countItems(value: RuntimeValue): number {
+  return Array.isArray(value)
+    ? value.reduce((count: number, item) => count + 1 + countItems(item), 0)
+    : 0;
+}
+
+// Handing on a value copies it (see values-and-variables.md), so two names
+// never share a list and no list can contain itself. The limit stops a list
+// that doubles with every step.
+function copyValue(value: RuntimeValue): RuntimeValue {
+  if (countItems(value) > MAX_LIST_ITEMS)
+    throw new Error(
+      `Simulation stopped: a list has more than ${MAX_LIST_ITEMS} items.`,
+    );
+  return structuredClone(value);
+}
+
 export function executePseudocode(source: string): ExecutionResult {
   const output: string[] = [];
   const frames: TraceFrame[] = [];
@@ -647,7 +665,7 @@ export function executePseudocode(source: string): ExecutionResult {
         // inside a function never leak out. Results travel back via RETURN.
         const localScope: Record<string, RuntimeValue> = structuredClone(globals);
         definition.parameters.forEach((parameter, index) => {
-          localScope[parameter] = values[index];
+          localScope[parameter] = copyValue(values[index]);
         });
         try {
           runStatements(definition.body, localScope, [...stack, name]);
@@ -663,7 +681,7 @@ export function executePseudocode(source: string): ExecutionResult {
       for (const statement of statements) {
         switch (statement.kind) {
           case "set":
-            scope[statement.name] = evaluate(statement.expression);
+            scope[statement.name] = copyValue(evaluate(statement.expression));
             trace(statement, scope, stack);
             break;
           case "display":
@@ -678,7 +696,7 @@ export function executePseudocode(source: string): ExecutionResult {
             const target = scope[statement.target];
             if (!Array.isArray(target))
               throw new Error(`"${statement.target}" is not a list`);
-            target.push(evaluate(statement.expression));
+            target.push(copyValue(evaluate(statement.expression)));
             trace(statement, scope, stack);
             break;
           }
@@ -712,7 +730,7 @@ export function executePseudocode(source: string): ExecutionResult {
             if (!Array.isArray(values))
               throw new Error(`"${statement.expression}" is not a list`);
             for (const value of values) {
-              scope[statement.name] = value;
+              scope[statement.name] = copyValue(value);
               trace(statement, scope, stack);
               runStatements(statement.body, scope, stack);
             }

@@ -19,7 +19,7 @@ import {
   headingId,
   readingMinutes,
 } from "@/lib/content";
-import { isPseudocodeSource } from "@/lib/language-bridge";
+import { canTranslate } from "@/lib/language-bridge";
 import { absoluteUrl, pageMetadata, siteName } from "@/lib/seo";
 import { galaxyForOrder } from "@/lib/voyage";
 
@@ -205,7 +205,7 @@ export default async function ArticlePage({
                 code: ({ className, children, ...props }) => {
                   const source = String(children).replace(/\n$/, "");
                   return className?.includes("language-text") &&
-                    isPseudocodeSource(source) ? (
+                    canTranslate(source) ? (
                     <LanguageBridge source={source} />
                   ) : (
                     <code className={className} {...props}>
