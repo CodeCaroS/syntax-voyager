@@ -235,6 +235,14 @@ function tokenize(expression: string) {
   return tokens;
 }
 
+/** Lists are values: two lists are equal when their items are. */
+function isSameValue(left: RuntimeValue, right: RuntimeValue): boolean {
+  return Array.isArray(left) && Array.isArray(right)
+    ? left.length === right.length &&
+        left.every((item, index) => isSameValue(item, right[index]))
+    : left === right;
+}
+
 function applyOperator(
   operator: string,
   left: RuntimeValue,
@@ -253,9 +261,9 @@ function applyOperator(
       if (Number(right) === 0) throw new Error("Cannot divide by zero");
       return Number(left) / Number(right);
     case "==":
-      return left === right;
+      return isSameValue(left, right);
     case "!=":
-      return left !== right;
+      return !isSameValue(left, right);
     case ">":
       return Number(left) > Number(right);
     case "<":
@@ -612,15 +620,8 @@ function countItems(value: RuntimeValue): number {
 }
 
 // Handing on a value copies it (see values-and-variables.md), so two names
-// never share a list and no list can contain itself. The limit stops a list
-// that doubles with every step.
-function copyValue(value: RuntimeValue): RuntimeValue {
-  if (countItems(value) > MAX_LIST_ITEMS)
-    throw new Error(
-      `Simulation stopped: a list has more than ${MAX_LIST_ITEMS} items.`,
-    );
-  return structuredClone(value);
-}
+// never share a list and no list can contain itself.
+const copyValue = (value: RuntimeValue): RuntimeValue => structuredClone(value);
 
 export function executePseudocode(source: string): ExecutionResult {
   const output: string[] = [];
@@ -637,6 +638,11 @@ export function executePseudocode(source: string): ExecutionResult {
       if (frames.length >= MAX_TRACE_FRAMES)
         throw new Error(
           `Simulation stopped after ${MAX_TRACE_FRAMES} steps. Check loop termination.`,
+        );
+      // Every step keeps a copy of all variables, and a list can double per step.
+      if (countItems(Object.values(scope)) > MAX_LIST_ITEMS)
+        throw new Error(
+          `Simulation stopped: the lists hold more than ${MAX_LIST_ITEMS} items.`,
         );
       frames.push({
         line: statement.line,

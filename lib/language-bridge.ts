@@ -383,14 +383,25 @@ function printExpression(
       return `${print(expression.left)} ${operator} ${print(expression.right)}`;
     }
     case "list": {
+      if (language === "java" && !expression.items.length)
+        return "new ArrayList<>()";
       const [open, close] = language === "java" ? ["List.of(", ")"] : ["[", "]"];
       return collection(open, close, expression.multiline, (indent) =>
         expression.items.map((item) => print(item, indent)),
       );
     }
     case "record": {
-      if (language === "java" && expression.fields.length > 10)
-        throw new Untranslatable();
+      if (language === "java") {
+        if (!expression.fields.length) return "new HashMap<>()";
+        // Map.of takes ten pairs and no null.
+        if (
+          expression.fields.length > 10 ||
+          expression.fields.some(
+            ({ value }) => value.kind === "constant" && value.value === "NOTHING",
+          )
+        )
+          throw new Untranslatable();
+      }
       const [open, close] =
         language === "java"
           ? ["Map.of(", ")"]
@@ -491,10 +502,10 @@ function translateStatement(
     let value = print(expression);
     if (language === "java") {
       // List.of and Map.of cannot be changed later, a pseudocode value can.
-      if (expression.kind === "list")
-        value = `new ArrayList<>(${expression.items.length ? value : ""})`;
-      if (expression.kind === "record")
-        value = `new HashMap<>(${expression.fields.length ? value : ""})`;
+      if (expression.kind === "list" && expression.items.length)
+        value = `new ArrayList<>(${value})`;
+      if (expression.kind === "record" && expression.fields.length)
+        value = `new HashMap<>(${value})`;
       if (target.kind === "field")
         return line(`${print(target.object)}.put("${target.name}", ${value});`);
       if (target.kind === "index") {
@@ -530,10 +541,12 @@ function translateStatement(
   if (reader.take("READ")) {
     const prompt = print(reader.expression());
     reader.expect("INTO");
-    const name = readName();
+    const variable = reader.name();
+    const name =
+      language === "php" ? variable : printName(variable, language);
     reader.end();
-    const isNew = !declared.has(name);
-    declared.add(name);
+    const isNew = !declared.has(variable);
+    declared.add(variable);
     if (language === "python") return line(`${name} = input(${prompt})`);
     if (language === "php") return line(`$${name} = readline(${prompt});`);
     if (language === "java")

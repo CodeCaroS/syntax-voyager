@@ -342,6 +342,10 @@ test("NOT covers a whole comparison and reserved names stay usable", () => {
     translatePseudocode("SET total TO double(4)", "java"),
     /var total = double_\(4\);/,
   );
+  assert.equal(
+    translatePseudocode('READ "Name" INTO new\nSET new TO 1', "typescript"),
+    'let new_ = prompt("Name");\nnew_ = 1;',
+  );
 });
 
 test("lists are copied when they are handed on", () => {
@@ -359,6 +363,15 @@ test("lists are copied when they are handed on", () => {
     "SET log TO [1]\nWHILE TRUE\n    APPEND log TO log\nEND WHILE",
   );
   assert.match(endless.error, /more than 1000 items/);
+  const nestedLists = executePseudocode(
+    "SET log TO [1]\nFOR i FROM 1 TO 8\n    APPEND log TO log\nEND FOR\nSET all TO []\nWHILE TRUE\n    APPEND log TO all\nEND WHILE",
+  );
+  assert.match(nestedLists.error, /more than 1000 items/);
+
+  const compared = executePseudocode(
+    "SET a TO [1, [2]]\nSET b TO a\nDISPLAY a IS EQUAL TO b\nAPPEND 3 TO b\nDISPLAY a IS NOT EQUAL TO b",
+  );
+  assert.deepEqual(compared.output, ["true", "true"]);
 });
 
 test("pseudocode keywords inside quoted text stay literal", () => {
