@@ -46,7 +46,7 @@ Field rules:
 | `level` | `beginner`, `intermediate`, or `advanced`. |
 | `learning_goal` | One observable outcome for the learner. |
 | `system` | Kebab-case knowledge-system identifier. |
-| `order` | Unique positive integer within the system. |
+| `order` | Unique positive integer within the system, higher than that of every prerequisite. |
 | `status` | `draft` or `published`. |
 | `sources` | Empty for a draft; non-empty before publication. |
 | `prerequisites` | Ordered article IDs that should be learned first. |

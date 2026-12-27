@@ -309,13 +309,83 @@ function printName(name: string, language: TargetLanguage) {
   return reservedNames[language].test(name) ? `${name}_` : name;
 }
 
+type Kind = "text" | "number" | "boolean" | "list" | "record";
+
+/** What a value certainly is. Parameters and calls stay unknown. */
+function kindOf(
+  expression: Expression,
+  kinds: ReadonlyMap<string, Kind | undefined>,
+): Kind | undefined {
+  switch (expression.kind) {
+    case "literal":
+      return expression.value.startsWith('"') ? "text" : "number";
+    case "constant":
+      return expression.value === "NOTHING" ? undefined : "boolean";
+    case "name":
+      return kinds.get(expression.name);
+    case "group":
+      return kindOf(expression.value, kinds);
+    case "length":
+    case "negative":
+      return "number";
+    case "not":
+      return "boolean";
+    case "binary": {
+      if (["-", "*", "/"].includes(expression.operator)) return "number";
+      if (expression.operator !== "+") return "boolean";
+      const left = kindOf(expression.left, kinds);
+      const right = kindOf(expression.right, kinds);
+      if (left === "text" || right === "text") return "text";
+      return left === "number" && right === "number" ? "number" : undefined;
+    }
+    case "list":
+    case "record":
+      return expression.kind;
+    default:
+      return undefined;
+  }
+}
+
+type PrintContext = {
+  language: TargetLanguage;
+  kinds: ReadonlyMap<string, Kind | undefined>;
+};
+
+/** Pseudocode counts positions from 1, the other languages from 0. */
+function printKey(
+  { object, key }: Extract<Expression, { kind: "index" }>,
+  context: PrintContext,
+  indentation: string,
+) {
+  const print = (value: Expression) =>
+    printExpression(value, context, indentation);
+  if (!isPosition({ object, key }, context.kinds)) return print(key);
+  if (key.kind === "literal") return String(Number(key.value) - 1);
+  if (
+    key.kind === "binary" &&
+    key.operator === "+" &&
+    key.right.kind === "literal" &&
+    key.right.value === "1"
+  )
+    return print(key.left);
+  return `${print(key)} - 1`;
+}
+
+function isPosition(
+  { object, key }: { object: Expression; key: Expression },
+  kinds: ReadonlyMap<string, Kind | undefined>,
+) {
+  return kindOf(object, kinds) !== "record" && kindOf(key, kinds) === "number";
+}
+
 function printExpression(
   expression: Expression,
-  language: TargetLanguage,
+  context: PrintContext,
   indentation: string,
 ): string {
+  const { language, kinds } = context;
   const print = (value: Expression, indent = indentation) =>
-    printExpression(value, language, indent);
+    printExpression(value, context, indent);
   const collection = (
     open: string,
     close: string,
@@ -347,7 +417,7 @@ function printExpression(
     }
     case "index": {
       const object = print(expression.object);
-      const key = print(expression.key);
+      const key = printKey(expression, context, indentation);
       return language === "java" ? `${object}.get(${key})` : `${object}[${key}]`;
     }
     case "call": {
@@ -380,7 +450,24 @@ function printExpression(
           ? { AND: "and", OR: "or" }
           : { AND: "&&", OR: "||" };
       const operator = words[expression.operator] ?? expression.operator;
-      return `${print(expression.left)} ${operator} ${print(expression.right)}`;
+      const { left, right } = expression;
+      const sides = [kindOf(left, kinds), kindOf(right, kinds)];
+      if (sides.includes("text")) {
+        if (operator === "+" && language === "php")
+          return `${print(left)} . ${print(right)}`;
+        if (operator === "+" && language === "python")
+          return [left, right]
+            .map((side, index) =>
+              sides[index] === "number" ? `str(${print(side)})` : print(side),
+            )
+            .join(" + ");
+        // In Java "==" asks whether both are the same object.
+        if (language === "java" && ["==", "!="].includes(operator)) {
+          const object = left.kind === "binary" ? `(${print(left)})` : print(left);
+          return `${operator === "!=" ? "!" : ""}${object}.equals(${print(right)})`;
+        }
+      }
+      return `${print(left)} ${operator} ${print(right)}`;
     }
     case "list": {
       if (language === "java" && !expression.items.length)
@@ -428,21 +515,25 @@ function isAssignable(target: Expression) {
 
 type Block = "IF" | "WHILE" | "FOR" | "FUNCTION";
 
+/** Every function has its own names. */
+type Scope = { declared: Set<string>; kinds: Map<string, Kind | undefined> };
+
 type TranslationState = {
   language: TargetLanguage;
-  declared: Set<string>;
+  scopes: Scope[];
   blocks: Array<{ kind: Block; hasElse: boolean; isEmpty: boolean }>;
 };
 
 function translateStatement(
   source: string,
   indentation: string,
-  { language, declared, blocks }: TranslationState,
+  { language, scopes, blocks }: TranslationState,
 ): string {
+  const { declared, kinds } = scopes[scopes.length - 1];
   const reader = new StatementReader(source);
   const terminator = language === "python" ? "" : ";";
   const print = (expression: Expression) =>
-    printExpression(expression, language, indentation);
+    printExpression(expression, { language, kinds }, indentation);
   // PHP variables start with "$", so only function names can clash there.
   const readName = (isFunction = false) => {
     const name = reader.name();
@@ -468,6 +559,7 @@ function translateStatement(
     reader.expect(current.kind);
     reader.end();
     blocks.pop();
+    if (current.kind === "FUNCTION") scopes.pop();
     return language === "python" ? pass.trimEnd() : line("}");
   }
 
@@ -508,14 +600,12 @@ function translateStatement(
         value = `new HashMap<>(${value})`;
       if (target.kind === "field")
         return line(`${print(target.object)}.put("${target.name}", ${value});`);
-      if (target.kind === "index") {
-        const isPosition =
-          target.key.kind === "literal" && /^\d/.test(target.key.value);
+      if (target.kind === "index")
         return line(
-          `${print(target.object)}.${isPosition ? "set" : "put"}(${print(target.key)}, ${value});`,
+          `${print(target.object)}.${isPosition(target, kinds) ? "set" : "put"}(${printKey(target, { language, kinds }, indentation)}, ${value});`,
         );
-      }
     }
+    if (target.kind === "name") kinds.set(target.name, kindOf(expression, kinds));
     if (target.kind !== "name" || language === "python" || language === "php")
       return line(`${print(target)} = ${value}${terminator}`);
     const declaration = declared.has(target.name)
@@ -547,6 +637,7 @@ function translateStatement(
     reader.end();
     const isNew = !declared.has(variable);
     declared.add(variable);
+    kinds.set(variable, "text");
     if (language === "python") return line(`${name} = input(${prompt})`);
     if (language === "php") return line(`$${name} = readline(${prompt});`);
     if (language === "java")
@@ -576,6 +667,7 @@ function translateStatement(
 
   if (reader.take("FOR EACH")) {
     const name = readName();
+    kinds.delete(name);
     reader.expect("IN");
     const values = print(lastExpression());
     open("FOR");
@@ -594,6 +686,7 @@ function translateStatement(
     const start = print(reader.expression());
     reader.expect("TO");
     const end = print(lastExpression());
+    kinds.set(name, "number");
     open("FOR");
     if (language === "python")
       return line(`for ${name} in range(${start}, ${end} + 1):`);
@@ -609,8 +702,14 @@ function translateStatement(
     const name = readName(true);
     reader.expect("(");
     const parameters: string[] = [];
+    const local: Scope = { declared: new Set(), kinds: new Map(kinds) };
     while (!reader.take(")")) {
-      parameters.push(readName());
+      const parameter = reader.name();
+      parameters.push(
+        language === "php" ? parameter : printName(parameter, language),
+      );
+      local.declared.add(parameter);
+      local.kinds.delete(parameter);
       if (!reader.take(",")) {
         reader.expect(")");
         break;
@@ -618,6 +717,7 @@ function translateStatement(
     }
     reader.end();
     open("FUNCTION");
+    scopes.push(local);
     const list = (prefix: string) =>
       parameters.map((parameter) => `${prefix}${parameter}`).join(", ");
     if (language === "python") return line(`def ${name}(${list("")}):`);
@@ -666,25 +766,182 @@ function logicalLines(source: string) {
   return lines;
 }
 
+type Line = { indentation: string; code: string; isComment: boolean };
+
+type CodeBlock = { line: number; bound: Set<string> };
+
+type Variable = {
+  /** The blocks around the first SET, outermost first. */
+  blocks: CodeBlock[];
+  /** How many of these blocks also contain every other use. */
+  sharedDepth: number;
+  values: Array<Expression | null>;
+};
+
+/**
+ * TypeScript and Java forget a name at the end of the block that declares it,
+ * pseudocode does not. Finds the names to declare before a block, by line.
+ */
+function findEarlyDeclarations(lines: Line[]) {
+  type FunctionScope = {
+    blocks: CodeBlock[];
+    parameters: Set<string>;
+    variables: Map<string, Variable>;
+  };
+  const newScope = (parameters: string[] = []): FunctionScope => ({
+    blocks: [],
+    parameters: new Set(parameters),
+    variables: new Map(),
+  });
+  const result = new Map<number, Array<{ name: string } & Variable>>();
+  const finish = ({ variables }: FunctionScope) => {
+    for (const [name, variable] of variables) {
+      const block = variable.blocks[variable.sharedDepth];
+      if (!block) continue;
+      result.set(block.line, [
+        ...(result.get(block.line) ?? []),
+        { name, ...variable },
+      ]);
+    }
+  };
+  const scopes = [newScope()];
+
+  const use = (name: string) => {
+    for (const { blocks, parameters, variables } of [...scopes].reverse()) {
+      if (parameters.has(name) || blocks.some(({ bound }) => bound.has(name)))
+        return;
+      const variable = variables.get(name);
+      if (!variable) continue;
+      const different = variable.blocks.findIndex(
+        (block, index) => block !== blocks[index],
+      );
+      if (different >= 0)
+        variable.sharedDepth = Math.min(variable.sharedDepth, different);
+      return;
+    }
+  };
+
+  lines.forEach(({ code, isComment }, line) => {
+    if (!code || isComment) return;
+    const scope = scopes[scopes.length - 1];
+    const words = tokenize(code).filter(({ type }) => type !== "newline");
+    const first = words[0]?.value;
+    if (first === "END") {
+      if (words[1]?.value === "FUNCTION") finish(scopes.pop() ?? scope);
+      else scope.blocks.pop();
+      if (!scopes.length) throw new Untranslatable();
+      return;
+    }
+    if (first === "ELSE") {
+      const opened = scope.blocks.pop();
+      if (!opened) throw new Untranslatable();
+      scope.blocks.push({ line: opened.line, bound: new Set() });
+    }
+    if (first === "FUNCTION") {
+      scopes.push(
+        newScope(
+          words.slice(2).flatMap(({ type, value }) => (type === "word" ? value : [])),
+        ),
+      );
+      return;
+    }
+
+    const assigned =
+      code.match(/^SET\s+([a-z_][a-z0-9_]*)\s+TO\b/)?.[1] ??
+      code.match(/^READ\b[^]*\bINTO\s+([a-z_][a-z0-9_]*)$/)?.[1];
+    if (
+      assigned &&
+      !scope.parameters.has(assigned) &&
+      !scope.blocks.some(({ bound }) => bound.has(assigned))
+    ) {
+      const variable = scope.variables.get(assigned) ?? {
+        blocks: [...scope.blocks],
+        sharedDepth: scope.blocks.length,
+        values: [],
+      };
+      variable.values.push(
+        first === "SET"
+          ? new StatementReader(
+              code.replace(/^SET\s+[a-z0-9_]+\s+TO\b/, ""),
+            ).expression()
+          : null,
+      );
+      scope.variables.set(assigned, variable);
+    }
+    words.forEach(({ type, value }, index) => {
+      const isField =
+        words[index - 1]?.value === "." || words[index + 1]?.value === ":";
+      if (type === "word" && !isField) use(value);
+    });
+
+    if (first === "FOR")
+      scope.blocks.push({
+        line,
+        bound: new Set([words[words[1]?.value === "EACH" ? 2 : 1]?.value]),
+      });
+    else if (first === "IF" || first === "WHILE")
+      scope.blocks.push({ line, bound: new Set() });
+  });
+  scopes.forEach(finish);
+  return result;
+}
+
+/** `String advice = null;`: Java needs a type when the value comes later. */
+function declareInJava(
+  name: string,
+  values: Variable["values"],
+  kinds: ReadonlyMap<string, Kind | undefined>,
+) {
+  const [kind, ...others] = new Set(
+    values.map((value) => (value ? kindOf(value, kinds) : "text")),
+  );
+  if (!others.length) {
+    if (kind === "text") return `String ${name} = null;`;
+    if (kind === "boolean") return `boolean ${name} = false;`;
+    if (kind === "number")
+      return `${JSON.stringify(values).includes(".") ? "double" : "int"} ${name} = 0;`;
+  }
+  return `Object ${name} = null;`;
+}
+
 /** Returns null when the source uses notation without a translation. */
 export function translatePseudocode(source: string, language: BridgeLanguage) {
   if (language === "pseudocode") return source;
   const state: TranslationState = {
     language,
-    declared: new Set(),
+    scopes: [{ declared: new Set(), kinds: new Map() }],
     blocks: [],
   };
   try {
-    const translated = logicalLines(source)
-      .map((line) => {
-        const trimmed = line.trim();
-        const indentation = line.match(/^[^\S\n]*/)?.[0] ?? "";
-        if (!trimmed) return "";
-        if (trimmed.startsWith("//"))
+    const lines = logicalLines(source).map((line) => ({
+      indentation: line.match(/^[^\S\n]*/)?.[0] ?? "",
+      code: line.trim(),
+      isComment: line.trim().startsWith("//"),
+    }));
+    const early =
+      language === "typescript" || language === "java"
+        ? findEarlyDeclarations(lines)
+        : new Map<number, never[]>();
+    const translated = lines
+      .map(({ indentation, code, isComment }, index) => {
+        if (isComment)
           return language === "python"
-            ? `${indentation}#${trimmed.slice(2)}`
-            : `${indentation}${trimmed}`;
-        return translateStatement(trimmed, indentation, state);
+            ? `${indentation}#${code.slice(2)}`
+            : `${indentation}${code}`;
+        if (!code) return "";
+        const { declared, kinds } = state.scopes[state.scopes.length - 1];
+        const declarations = (early.get(index) ?? []).map(({ name, values }) => {
+          declared.add(name);
+          const printed = printName(name, language);
+          return `${indentation}${
+            language === "java"
+              ? declareInJava(printed, values, kinds)
+              : `let ${printed};`
+          }\n`;
+        });
+        return (
+          declarations.join("") + translateStatement(code, indentation, state)
+        );
       })
       .filter((line, index, lines) => line || lines[index - 1])
       .join("\n")

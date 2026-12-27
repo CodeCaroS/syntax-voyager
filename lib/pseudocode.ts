@@ -14,6 +14,7 @@ export interface TraceFrame {
 }
 
 export interface ExecutionResult {
+  /** After a run-time error, the last frame is the instruction that failed. */
   frames: TraceFrame[];
   output: string[];
   variables: Record<string, RuntimeValue>;
@@ -42,7 +43,7 @@ interface DisplayStatement extends BaseStatement {
 
 interface IfStatement extends BaseStatement {
   kind: "if";
-  branches: Array<{ condition: string; body: Statement[] }>;
+  branches: Array<SourceLine & { condition: string; body: Statement[] }>;
   otherwise: Statement[];
 }
 
@@ -112,6 +113,8 @@ interface Token {
 
 const MAX_TRACE_FRAMES = 400;
 const MAX_LIST_ITEMS = 1_000;
+const MAX_CHARACTERS = 10_000;
+const MAX_CALL_DEPTH = 100;
 
 function normalizeKeywords(code: string) {
   return code
@@ -229,6 +232,8 @@ function tokenize(expression: string) {
       continue;
     }
 
+    if ("{}.:".includes(current))
+      throw new Error("The simulator does not support records and maps");
     throw new Error(`Unsupported expression token "${current}"`);
   }
 
@@ -243,43 +248,97 @@ function isSameValue(left: RuntimeValue, right: RuntimeValue): boolean {
     : left === right;
 }
 
+function describe(value: RuntimeValue) {
+  if (value === null) return "NOTHING";
+  if (Array.isArray(value)) return "a list";
+  return { number: "a number", string: "a text", boolean: "a boolean" }[
+    typeof value as "number" | "string" | "boolean"
+  ];
+}
+
+// No operator converts silently, see docs/pseudocode-guide.md. Only a number
+// that is joined to a text is written out.
+function asNumber(value: RuntimeValue, operator: string) {
+  if (typeof value !== "number")
+    throw new Error(`"${operator}" needs numbers, but found ${describe(value)}`);
+  return value;
+}
+
+function asBoolean(value: RuntimeValue, user: string) {
+  if (typeof value !== "boolean")
+    throw new Error(`${user} needs TRUE or FALSE, but found ${describe(value)}`);
+  return value;
+}
+
+const comparisonNames: Record<string, string> = {
+  ">": "IS GREATER THAN",
+  "<": "IS LESS THAN",
+  ">=": "IS AT LEAST",
+  "<=": "IS AT MOST",
+};
+
 function applyOperator(
   operator: string,
   left: RuntimeValue,
   right: RuntimeValue,
 ): RuntimeValue {
+  if (operator === "==") return isSameValue(left, right);
+  if (operator === "!=") return !isSameValue(left, right);
+  if (
+    operator === "+" &&
+    (typeof left === "string" || typeof right === "string")
+  ) {
+    const other = typeof left === "string" ? right : left;
+    if (typeof other !== "string" && typeof other !== "number")
+      throw new Error(`"+" cannot join a text and ${describe(other)}`);
+    return `${left}${right}`;
+  }
+
+  const name = comparisonNames[operator] ?? operator;
+  const first = asNumber(left, name);
+  const second = asNumber(right, name);
   switch (operator) {
     case "+":
-      return typeof left === "string" || typeof right === "string"
-        ? `${left ?? ""}${right ?? ""}`
-        : Number(left) + Number(right);
+      return first + second;
     case "-":
-      return Number(left) - Number(right);
+      return first - second;
     case "*":
-      return Number(left) * Number(right);
+      return first * second;
     case "/":
-      if (Number(right) === 0) throw new Error("Cannot divide by zero");
-      return Number(left) / Number(right);
-    case "==":
-      return isSameValue(left, right);
-    case "!=":
-      return !isSameValue(left, right);
+      if (second === 0) throw new Error("Cannot divide by zero");
+      return first / second;
     case ">":
-      return Number(left) > Number(right);
+      return first > second;
     case "<":
-      return Number(left) < Number(right);
+      return first < second;
     case ">=":
-      return Number(left) >= Number(right);
+      return first >= second;
     case "<=":
-      return Number(left) <= Number(right);
-    case "&&":
-      return Boolean(left) && Boolean(right);
-    case "||":
-      return Boolean(left) || Boolean(right);
+      return first <= second;
     default:
       throw new Error(`Unsupported operator "${operator}"`);
   }
 }
+
+const precedence: Record<string, number> = {
+  "||": 1,
+  "&&": 2,
+  "==": 4,
+  "!=": 4,
+  ">": 5,
+  "<": 5,
+  ">=": 5,
+  "<=": 5,
+  "+": 6,
+  "-": 6,
+  "*": 7,
+  "/": 7,
+};
+// NOT covers a whole comparison, but binds tighter than AND.
+const NOT_OPERAND = 3;
+
+/** The expression is read completely first, so AND and OR can skip their right side. */
+type Evaluate = () => RuntimeValue;
 
 function evaluateExpression(
   expression: string,
@@ -288,81 +347,89 @@ function evaluateExpression(
 ) {
   const tokens = tokenize(expression);
   let position = 0;
-  const precedence: Record<string, number> = {
-    "||": 1,
-    "&&": 2,
-    "==": 3,
-    "!=": 3,
-    ">": 4,
-    "<": 4,
-    ">=": 4,
-    "<=": 4,
-    "+": 5,
-    "-": 5,
-    "*": 6,
-    "/": 6,
+
+  const parseItems = (closing: string) => {
+    const items: Evaluate[] = [];
+    while (tokens[position]?.value !== closing) {
+      items.push(parseBinary(0));
+      if (tokens[position]?.value === ",") position += 1;
+      else if (tokens[position]?.value !== closing)
+        throw new Error(`Expected "," or "${closing}"`);
+    }
+    position += 1;
+    return items;
   };
 
-  const parsePrimary = (): RuntimeValue => {
+  const parsePrimary = (): Evaluate => {
     const token = tokens[position];
     if (!token) throw new Error("Expected a value");
+    position += 1;
 
-    if (token.type === "operator" && (token.value === "!" || token.value === "-")) {
-      position += 1;
-      const value = parsePrimary();
-      return token.value === "!" ? !Boolean(value) : -Number(value);
+    if (token.type === "operator" && token.value === "!") {
+      const operand = parseBinary(NOT_OPERAND);
+      return () => !asBoolean(operand(), "NOT");
+    }
+    if (token.type === "operator" && token.value === "-") {
+      const operand = parsePrimary();
+      return () => -asNumber(operand(), "-");
     }
 
-    if (token.value === "(") {
-      position += 1;
-      const value = parseBinary(0);
+    let value: Evaluate;
+    if (token.type === "string") {
+      value = () => token.value;
+    } else if (token.type === "number") {
+      value = () => Number(token.value);
+    } else if (token.value === "(") {
+      value = parseBinary(0);
       if (tokens[position]?.value !== ")") throw new Error('Expected ")"');
       position += 1;
-      return value;
-    }
-
-    if (token.value === "[") {
-      position += 1;
-      const values: RuntimeValue[] = [];
-      while (tokens[position]?.value !== "]") {
-        values.push(parseBinary(0));
-        if (tokens[position]?.value === ",") position += 1;
-        else if (tokens[position]?.value !== "]")
-          throw new Error('Expected "," or "]"');
-      }
-      position += 1;
-      return values;
-    }
-
-    position += 1;
-    if (token.type === "number") return Number(token.value);
-    if (token.type === "string") return token.value;
-    if (token.type !== "identifier")
+    } else if (token.value === "[") {
+      const items = parseItems("]");
+      value = () => items.map((item) => item());
+    } else if (token.type !== "identifier") {
       throw new Error(`Expected a value, found "${token.value}"`);
-
-    if (token.value === "true") return true;
-    if (token.value === "false") return false;
-    if (token.value === "null") return null;
-
-    if (tokens[position]?.value === "(") {
+    } else if (
+      /^LENGTH$/i.test(token.value) &&
+      /^OF$/i.test(tokens[position]?.value ?? "")
+    ) {
       position += 1;
-      const values: RuntimeValue[] = [];
-      while (tokens[position]?.value !== ")") {
-        values.push(parseBinary(0));
-        if (tokens[position]?.value === ",") position += 1;
-        else if (tokens[position]?.value !== ")")
-          throw new Error('Expected "," or ")"');
-      }
+      const operand = parsePrimary();
+      return () => {
+        const list = operand();
+        if (!Array.isArray(list))
+          throw new Error(`LENGTH OF needs a list, but found ${describe(list)}`);
+        return list.length;
+      };
+    } else if (["true", "false", "null"].includes(token.value)) {
+      value = () => JSON.parse(token.value) as RuntimeValue;
+    } else if (tokens[position]?.value === "(") {
       position += 1;
-      return callFunction(token.value, values);
+      const items = parseItems(")");
+      value = () =>
+        callFunction(
+          token.value,
+          items.map((item) => item()),
+        );
+    } else {
+      value = () => {
+        if (!Object.hasOwn(scope, token.value))
+          throw new Error(`Unknown variable "${token.value}"`);
+        return scope[token.value];
+      };
     }
 
-    if (!(token.value in scope))
-      throw new Error(`Unknown variable "${token.value}"`);
-    return scope[token.value];
+    while (tokens[position]?.type !== "string" && tokens[position]?.value === "[") {
+      position += 1;
+      const list = value;
+      const key = parseBinary(0);
+      if (tokens[position]?.value !== "]") throw new Error('Expected "]"');
+      position += 1;
+      value = () => readPosition(list(), key());
+    }
+    return value;
   };
 
-  const parseBinary = (minimumPrecedence: number): RuntimeValue => {
+  const parseBinary = (minimumPrecedence: number): Evaluate => {
     let left = parsePrimary();
     while (true) {
       const operator = tokens[position];
@@ -372,19 +439,37 @@ function evaluateExpression(
         currentPrecedence === undefined ||
         currentPrecedence < minimumPrecedence
       ) {
-        break;
+        return left;
       }
       position += 1;
-      const right = parseBinary(currentPrecedence + 1);
-      left = applyOperator(operator.value, left, right);
+      const first = left;
+      const second = parseBinary(currentPrecedence + 1);
+      if (operator.value === "&&")
+        left = () => asBoolean(first(), "AND") && asBoolean(second(), "AND");
+      else if (operator.value === "||")
+        left = () => asBoolean(first(), "OR") || asBoolean(second(), "OR");
+      else left = () => applyOperator(operator.value, first(), second());
     }
-    return left;
   };
 
   const value = parseBinary(0);
   if (position !== tokens.length)
     throw new Error(`Unexpected token "${tokens[position].value}"`);
-  return value;
+  return value();
+}
+
+/** Positions start at 1, as in the lessons. */
+function readPosition(list: RuntimeValue, key: RuntimeValue) {
+  if (!Array.isArray(list))
+    throw new Error(`Only a list has positions, but found ${describe(list)}`);
+  if (typeof key !== "number")
+    throw new Error(`A position must be a number, but found ${describe(key)}`);
+  const item = list[key - 1];
+  if (item === undefined)
+    throw new Error(
+      `Position ${key} does not exist. The list has ${list.length} ${list.length === 1 ? "item" : "items"}`,
+    );
+  return item;
 }
 
 function parseProgram(source: string): Program {
@@ -435,17 +520,26 @@ function parseProgram(source: string): Program {
         const first = parseBlock(index + 1, (text) =>
           /^(ELSE IF\b|ELSE$|END IF$)/i.test(text),
         );
-        branches.push({ condition: ifMatch[1], body: first.statements });
+        branches.push({
+          ...current,
+          condition: ifMatch[1],
+          body: first.statements,
+        });
         index = first.next;
 
         while (/^ELSE IF\b/i.test(lines[index]?.text ?? "")) {
-          const elseIf = lines[index].text.match(/^ELSE IF\s+(.+)\s+THEN$/i);
+          const header = lines[index];
+          const elseIf = header.text.match(/^ELSE IF\s+(.+)\s+THEN$/i);
           if (!elseIf)
-            throw new Error(`Line ${lines[index].line}: invalid ELSE IF`);
+            throw new Error(`Line ${header.line}: invalid ELSE IF`);
           const branch = parseBlock(index + 1, (text) =>
             /^(ELSE IF\b|ELSE$|END IF$)/i.test(text),
           );
-          branches.push({ condition: elseIf[1], body: branch.statements });
+          branches.push({
+            ...header,
+            condition: elseIf[1],
+            body: branch.statements,
+          });
           index = branch.next;
         }
 
@@ -589,6 +683,10 @@ function parseProgram(source: string): Program {
         continue;
       }
 
+      if (/^READ\b/i.test(current.text))
+        throw new Error(
+          `Line ${current.line}: the simulator has no input. Use SET instead of READ`,
+        );
       throw new Error(`Line ${current.line}: unsupported instruction`);
     }
 
@@ -598,6 +696,9 @@ function parseProgram(source: string): Program {
   const parsed = parseBlock(0, () => false);
   return { body: parsed.statements, functions };
 }
+
+/** An error that already names its line and has its own frame. */
+class LocatedError extends Error {}
 
 class ReturnSignal {
   readonly value: RuntimeValue;
@@ -619,6 +720,13 @@ function countItems(value: RuntimeValue): number {
     : 0;
 }
 
+function countCharacters(value: RuntimeValue): number {
+  if (typeof value === "string") return value.length;
+  return Array.isArray(value)
+    ? value.reduce((count: number, item) => count + countCharacters(item), 0)
+    : 0;
+}
+
 // Handing on a value copies it (see values-and-variables.md), so two names
 // never share a list and no list can contain itself.
 const copyValue = (value: RuntimeValue): RuntimeValue => structuredClone(value);
@@ -630,6 +738,31 @@ export function executePseudocode(source: string): ExecutionResult {
 
   try {
     const program = parseProgram(source);
+    // Every step keeps a copy of all variables, and a value can double per step.
+    const checkSize = (scope: Record<string, RuntimeValue>) => {
+      const values = Object.values(scope);
+      if (countItems(values) > MAX_LIST_ITEMS)
+        throw new Error(
+          `Simulation stopped: the lists hold more than ${MAX_LIST_ITEMS} items.`,
+        );
+      if (countCharacters([...values, ...output]) > MAX_CHARACTERS)
+        throw new Error(
+          `Simulation stopped: the texts hold more than ${MAX_CHARACTERS} characters.`,
+        );
+    };
+    const record = (
+      { line, text }: SourceLine,
+      scope: Record<string, RuntimeValue>,
+      stack: string[],
+    ) =>
+      frames.push({
+        line,
+        source: text,
+        // Deep copy: later APPENDs must not rewrite earlier step snapshots.
+        variables: structuredClone(scope),
+        output: [...output],
+        stack: [...stack],
+      });
     const trace = (
       statement: SourceLine,
       scope: Record<string, RuntimeValue>,
@@ -639,19 +772,8 @@ export function executePseudocode(source: string): ExecutionResult {
         throw new Error(
           `Simulation stopped after ${MAX_TRACE_FRAMES} steps. Check loop termination.`,
         );
-      // Every step keeps a copy of all variables, and a list can double per step.
-      if (countItems(Object.values(scope)) > MAX_LIST_ITEMS)
-        throw new Error(
-          `Simulation stopped: the lists hold more than ${MAX_LIST_ITEMS} items.`,
-        );
-      frames.push({
-        line: statement.line,
-        source: statement.text,
-        // Deep copy: later APPENDs must not rewrite earlier step snapshots.
-        variables: structuredClone(scope),
-        output: [...output],
-        stack: [...stack],
-      });
+      checkSize(scope);
+      record(statement, scope, stack);
     };
 
     const runStatements = (
@@ -667,12 +789,22 @@ export function executePseudocode(source: string): ExecutionResult {
             `${name} expects ${definition.parameters.length} arguments, received ${values.length}`,
           );
         }
+        if (stack.length > MAX_CALL_DEPTH) {
+          const calls =
+            new Set([...stack.slice(1), name]).size === 1
+              ? `${name} called itself`
+              : "The functions called each other";
+          throw new Error(
+            `${calls} ${MAX_CALL_DEPTH} times. Is a base case missing?`,
+          );
+        }
         // Functions read globals through a private deep copy: SET and APPEND
         // inside a function never leak out. Results travel back via RETURN.
         const localScope: Record<string, RuntimeValue> = structuredClone(globals);
         definition.parameters.forEach((parameter, index) => {
           localScope[parameter] = copyValue(values[index]);
         });
+        checkSize(localScope);
         try {
           runStatements(definition.body, localScope, [...stack, name]);
         } catch (signal) {
@@ -684,7 +816,7 @@ export function executePseudocode(source: string): ExecutionResult {
       const evaluate = (expression: string) =>
         evaluateExpression(expression, scope, callFunction);
 
-      for (const statement of statements) {
+      const run = (statement: Statement) => {
         switch (statement.kind) {
           case "set":
             scope[statement.name] = copyValue(evaluate(statement.expression));
@@ -707,23 +839,25 @@ export function executePseudocode(source: string): ExecutionResult {
             break;
           }
           case "if": {
-            const branch = statement.branches.find(({ condition }) =>
-              Boolean(evaluate(condition)),
-            );
+            const branch = statement.branches.find((candidate) => {
+              position = candidate;
+              return asBoolean(evaluate(candidate.condition), "IF");
+            });
+            position = statement;
             trace(statement, scope, stack);
             runStatements(branch?.body ?? statement.otherwise, scope, stack);
             break;
           }
           case "while":
-            while (Boolean(evaluate(statement.condition))) {
+            while (asBoolean(evaluate(statement.condition), "WHILE")) {
               trace(statement, scope, stack);
               runStatements(statement.body, scope, stack);
             }
             trace(statement, scope, stack);
             break;
           case "for": {
-            const start = Number(evaluate(statement.from));
-            const end = Number(evaluate(statement.to));
+            const start = asNumber(evaluate(statement.from), "FROM");
+            const end = asNumber(evaluate(statement.to), "TO");
             for (let value = start; value <= end; value += 1) {
               scope[statement.name] = value;
               trace(statement, scope, stack);
@@ -747,6 +881,20 @@ export function executePseudocode(source: string): ExecutionResult {
             trace(statement, scope, stack);
             throw new ReturnSignal(value);
           }
+        }
+      };
+
+      let position: SourceLine;
+      for (const statement of statements) {
+        position = statement;
+        try {
+          run(statement);
+        } catch (error) {
+          // The innermost statement reports the error, with its own variables.
+          if (!(error instanceof Error) || error instanceof LocatedError)
+            throw error;
+          record(position, scope, stack);
+          throw new LocatedError(`Line ${position.line}: ${error.message}`);
         }
       }
     };

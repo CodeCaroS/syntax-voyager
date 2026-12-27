@@ -202,7 +202,7 @@ SET result TO rename_note(note, input_title)
 IF result IS ERROR THEN
     DISPLAY result.message
 ELSE
-    SAVE result.value
+    SAVE result
 END IF
 ```
 

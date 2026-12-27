@@ -30,7 +30,7 @@ IF permission_check IS ERROR THEN
     DENY ACTION
 END IF
 
-ALLOW ONLY IF permission_check.value IS TRUE
+ALLOW ONLY IF permission_check IS TRUE
 ```
 
 An uncertain permission result must not become accidental access.

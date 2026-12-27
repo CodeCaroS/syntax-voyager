@@ -5,7 +5,7 @@ summary: Learn how programs name, reuse, and combine pieces of behavior.
 level: beginner
 learning_goal: Trace function calls and write functions with parameters and return values.
 system: programming-fundamentals
-order: 10
+order: 9
 status: draft
 sources: []
 prerequisites:

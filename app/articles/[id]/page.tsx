@@ -202,6 +202,22 @@ export default async function ArticlePage({
                 h2: ({ children }) => (
                   <h2 id={headingId(String(children))}>{children}</h2>
                 ),
+                pre: ({ children, node, ...props }) => {
+                  // Long lines scroll sideways, so the keyboard has to reach
+                  // them. A translated example scrolls inside the bridge.
+                  const code = node?.children[0];
+                  const text =
+                    code?.type === "element" && code.children[0]?.type === "text"
+                      ? code.children[0].value
+                      : "";
+                  return canTranslate(text.replace(/\n$/, "")) ? (
+                    <pre {...props}>{children}</pre>
+                  ) : (
+                    <pre {...props} role="group" aria-label="Code example" tabIndex={0}>
+                      {children}
+                    </pre>
+                  );
+                },
                 code: ({ className, children, ...props }) => {
                   const source = String(children).replace(/\n$/, "");
                   return className?.includes("language-text") &&

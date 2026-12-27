@@ -5,7 +5,7 @@ summary: Learn how programs reject invalid input and make failure an explicit re
 level: beginner
 learning_goal: Validate untrusted input and handle success and error results deliberately.
 system: programming-fundamentals
-order: 9
+order: 10
 status: draft
 sources: []
 prerequisites:
@@ -85,10 +85,13 @@ SET age_result TO parse_age(age_input)
 IF age_result IS ERROR THEN
     DISPLAY age_result.message
 ELSE
-    SET age TO age_result.value
+    SET age TO age_result
     DISPLAY age
 END IF
 ```
+
+The function returns either an error or the age itself. After the check,
+`age_result` is the age.
 
 The caller cannot safely pretend that parsing always succeeds.
 
@@ -136,8 +139,8 @@ FUNCTION register_learner(input)
         RETURN validation_result
     END IF
 
-    SAVE validation_result.value
-    RETURN validation_result.value
+    SAVE validation_result
+    RETURN validation_result
 END FUNCTION
 ```
 
@@ -227,7 +230,7 @@ SET result TO validate_score("8")
 IF result IS ERROR THEN
     DISPLAY result.message
 ELSE
-    DISPLAY result.value
+    DISPLAY result
 END IF
 ```
 

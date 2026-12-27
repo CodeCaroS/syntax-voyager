@@ -109,6 +109,8 @@ export function SearchExplorer({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gateDialogRef = useRef<HTMLDialogElement>(null);
+  const nodeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const galaxyPickerRef = useRef<HTMLSelectElement>(null);
   const hitAreasRef = useRef<
     Array<{ id: string; x: number; y: number; r: number }>
   >([]);
@@ -405,6 +407,14 @@ export function SearchExplorer({
     );
     return () => window.clearTimeout(timer);
   }, [galaxyEntryActive, reducedMotion]);
+
+  // The pressed button disappears on arrival, so the focus goes to the node.
+  const focusNodeIdRef = useRef("");
+  useEffect(() => {
+    if (!selectedId) return;
+    if (focusNodeIdRef.current === selectedId) nodeHeadingRef.current?.focus();
+    focusNodeIdRef.current = "";
+  }, [selectedId]);
 
   const warpTo = useCallback(
     (requestedId: string) => {
@@ -1570,6 +1580,16 @@ export function SearchExplorer({
     viewRef.current.targetY += amount;
   };
 
+  const openCoordinate = (id: string) => {
+    setQuery("");
+    if (id === selectedIdRef.current && !warpRef.current.active) {
+      nodeHeadingRef.current?.focus();
+      return;
+    }
+    focusNodeIdRef.current = id;
+    warpTo(id);
+  };
+
   const travelRelative = (direction: -1 | 1) => {
     if (navigableArticles.length === 0) return;
     const currentId = warpRef.current.active
@@ -1652,6 +1672,8 @@ export function SearchExplorer({
     };
     setJourneyPhase("warping");
     setGalaxyEntryActive(true);
+    // The gate that opened the dialog is gone.
+    galaxyPickerRef.current?.focus();
   };
 
   const submitGalaxyGate = (event: FormEvent<HTMLFormElement>) => {
@@ -1951,10 +1973,7 @@ export function SearchExplorer({
                   <button
                     type="button"
                     key={article.id}
-                    onClick={() => {
-                      setQuery("");
-                      warpTo(article.id);
-                    }}
+                    onClick={() => openCoordinate(article.id)}
                   >
                     <span>{article.order.toString().padStart(2, "0")}</span>
                     {article.title}
@@ -1979,6 +1998,7 @@ export function SearchExplorer({
           <label className="galaxy-picker">
             <span>Visit galaxy</span>
             <select
+              ref={galaxyPickerRef}
               value={activeGalaxy.title}
               onChange={(event) => visitGalaxy(event.target.value)}
             >
@@ -2013,7 +2033,11 @@ export function SearchExplorer({
           <button
             type="button"
             disabled={!selectedId && journeyPhase !== "warping"}
-            onClick={() => warpTo("")}
+            onClick={() => {
+              warpTo("");
+              // This button is disabled in the overview.
+              galaxyPickerRef.current?.focus();
+            }}
             aria-label="Unselect star and return to galaxy overview"
           >
             Unselect star
@@ -2036,7 +2060,9 @@ export function SearchExplorer({
                 {articles.length.toString().padStart(2, "0")}
               </strong>
             </header>
-            <h2>{selectedArticle.title}</h2>
+            <h2 ref={nodeHeadingRef} tabIndex={-1}>
+              {selectedArticle.title}
+            </h2>
             <p>{selectedArticle.summary}</p>
             <dl className="node-profile-meta">
               <div>
@@ -2082,7 +2108,10 @@ export function SearchExplorer({
               <ul>
                 {selectedConnections.map(({ article, relation }) => (
                   <li key={article.id}>
-                    <button type="button" onClick={() => warpTo(article.id)}>
+                    <button
+                      type="button"
+                      onClick={() => openCoordinate(article.id)}
+                    >
                       <span>{article.order.toString().padStart(2, "0")}</span>
                       <span>
                         <strong>{article.title}</strong>

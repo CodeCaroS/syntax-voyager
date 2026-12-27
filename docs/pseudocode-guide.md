@@ -1,8 +1,9 @@
 # Syntax Voyager Pseudocode Guide
 
 This guide defines the notation used in introductory Syntax Voyager articles.
-It is designed for explaining programming concepts, not for execution by a
-computer.
+It is designed for explaining programming concepts. The simulator runs the core of
+it and lists this part next to its editor; `READ`, records, and maps only appear
+in lessons.
 
 ## Principles
 
@@ -26,7 +27,8 @@ The introductory systems use these value categories:
 - `RECORD`: `{name: "Ada", score: 10}`
 - `NOTHING`: the deliberate absence of a value
 
-Examples do not rely on automatic conversion between these categories.
+No operator converts between these categories. A calculation or a comparison of
+size needs numbers, and a condition needs a boolean.
 
 ## Variables
 
@@ -58,6 +60,9 @@ Arithmetic expressions use:
 - `*`
 - `/`
 
+`+` adds two numbers. If one side is a text, it joins both sides, and a number is
+written out: `"Fuel: " + 40` is `"Fuel: 40"`, and `"10" + "5"` is `"105"`.
+
 Comparisons use readable phrases:
 
 - `IS EQUAL TO`
@@ -67,7 +72,8 @@ Comparisons use readable phrases:
 - `IS AT MOST`
 - `IS AT LEAST`
 
-Boolean expressions use `AND`, `OR`, and `NOT`.
+Boolean expressions use `AND`, `OR`, and `NOT`. `NOT` covers the whole comparison
+after it. `AND` and `OR` skip their right side when the left side already decides.
 
 ```text
 SET may_enter TO age IS AT LEAST 18 AND has_ticket
@@ -170,7 +176,8 @@ FUNCTION parse_age(input)
 END FUNCTION
 ```
 
-Handle an error explicitly:
+Such a function returns either an error or the value itself. Handle the error
+explicitly:
 
 ```text
 SET age_result TO parse_age(input)
@@ -178,7 +185,7 @@ SET age_result TO parse_age(input)
 IF age_result IS ERROR THEN
     DISPLAY age_result.message
 ELSE
-    SET age TO age_result.value
+    SET age TO age_result
 END IF
 ```
 

@@ -205,6 +205,14 @@ for (const article of articles) {
   }
 }
 
+const orders = new Map(articles.map((article) => [article.id, article.order]));
+for (const article of articles) {
+  const later = article.prerequisites.find(
+    (prerequisite) => orders.get(prerequisite) >= article.order,
+  );
+  if (later) fail(`${article.id} comes before its prerequisite '${later}'.`);
+}
+
 const remaining = new Map(
   articles.map((article) => [article.id, article.prerequisites.length]),
 );

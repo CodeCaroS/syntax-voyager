@@ -103,8 +103,8 @@ FUNCTION transition_item(item, target_status)
 END FUNCTION
 ```
 
-Without this rule, any caller could skip review by changing
-`"captured"` directly to `"archived"` or `"completed"`.
+Without this rule, any caller could skip the work by changing
+`"captured"` directly to `"reviewed"`.
 
 ## Guards use current facts
 
@@ -175,7 +175,7 @@ FUNCTION apply_transition(item, target, actor, reason)
         RETURN result
     END IF
 
-    SAVE result.value
+    SAVE result
     APPEND {
         from: previous_status,
         to: target,
@@ -183,7 +183,7 @@ FUNCTION apply_transition(item, target, actor, reason)
         reason: reason
     } TO transition_history
 
-    RETURN result.value
+    RETURN result
 END FUNCTION
 ```
 

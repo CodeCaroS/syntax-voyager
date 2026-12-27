@@ -26,6 +26,21 @@ function formatValue(value: RuntimeValue): string {
   return String(value);
 }
 
+const supportedNotation = [
+  "SET name TO value",
+  "DISPLAY value",
+  "IF … THEN, ELSE IF … THEN, ELSE, END IF",
+  "WHILE …, END WHILE",
+  "FOR name FROM 1 TO 5, END FOR",
+  "FOR EACH item IN list, END FOR",
+  "APPEND value TO list",
+  "list[1], LENGTH OF list",
+  "FUNCTION name(value), RETURN value, END FUNCTION",
+  "+ - * /, AND, OR, NOT",
+  "IS EQUAL TO, IS NOT EQUAL TO, IS GREATER THAN, IS LESS THAN, IS AT LEAST, IS AT MOST",
+  "TRUE, FALSE, NOTHING",
+];
+
 export default function PseudocodeLab({
   initialChallengeId,
   missionId,
@@ -86,25 +101,26 @@ export default function PseudocodeLab({
     if (next) loadChallenge(next);
   };
 
+  const lastFrameIndex = result ? result.frames.length - 1 : -1;
+  // The error belongs to the last frame. Before it, the steps stay visible.
+  const error = frameIndex >= lastFrameIndex ? result?.error : undefined;
+
   const simulate = () => {
     const next = executePseudocode(source);
     setResult(next);
-    setFrameIndex(Math.max(0, next.frames.length - 1));
+    setFrameIndex(next.frames.length - 1);
     setStatus(next.error ? "failed" : "running");
     return next;
   };
 
   const step = () => {
-    if (!result) {
-      const next = executePseudocode(source);
-      setResult(next);
-      setFrameIndex(next.frames.length ? 0 : -1);
-      setStatus(next.error ? "failed" : "running");
-      return;
-    }
-    setFrameIndex((current) =>
-      Math.min(current + 1, Math.max(0, result.frames.length - 1)),
-    );
+    const next = result ?? executePseudocode(source);
+    const last = next.frames.length - 1;
+    const index = Math.min(frameIndex + 1, last);
+    setResult(next);
+    setFrameIndex(index);
+    if (next.error && index === last) setStatus("failed");
+    else if (index < last || !result) setStatus("running");
   };
 
   const validate = () => {
@@ -306,6 +322,20 @@ export default function PseudocodeLab({
                 Check mission
               </button>
             </div>
+            <details className="simulation-notation">
+              <summary>Notation the simulator knows</summary>
+              <ul>
+                {supportedNotation.map((notation) => (
+                  <li key={notation}>
+                    <code>{notation}</code>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Lessons also use <code>READ</code>, records, and maps. The
+                simulator does not run these.
+              </p>
+            </details>
           </div>
 
           <div className="runtime-grid" aria-live="polite">
@@ -356,21 +386,21 @@ export default function PseudocodeLab({
                     : "0/0"}
                 </strong>
               </header>
-              {result?.error ? (
-                <p className="runtime-error">{result.error}</p>
-              ) : frame ? (
+              {error ? <p className="runtime-error">{error}</p> : null}
+              {frame ? (
                 <>
+                  <p>Line {frame.line}</p>
                   <code>{frame.source}</code>
                   <div>
                     <span>Call stack</span>
                     <ol>
-                      {frame.stack.map((entry) => (
-                        <li key={entry}>{entry}</li>
+                      {frame.stack.map((entry, index) => (
+                        <li key={index}>{entry}</li>
                       ))}
                     </ol>
                   </div>
                 </>
-              ) : (
+              ) : error ? null : (
                 <p>The next executed instruction will appear here.</p>
               )}
             </section>
