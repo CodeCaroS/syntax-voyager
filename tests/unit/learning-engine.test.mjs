@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import ts from "typescript";
 import {
   bridgeLanguages,
+  canTranslate,
   isPseudocodeSource,
   translatePseudocode,
 } from "../../lib/language-bridge.ts";
@@ -254,20 +256,122 @@ test("the language bridge produces all five views", () => {
     translatePseudocode(labChallenges[4].starter, "php"),
     /\$approach_log\[\] = "orbit-1";/,
   );
+});
 
-  let translatedExamples = 0;
-  for (const article of articles) {
-    for (const match of article.body.matchAll(
-      /```[^\r\n]*\r?\n([\s\S]*?)```/g,
-    )) {
-      if (!isPseudocodeSource(match[1])) continue;
-      const translated = translatePseudocode(match[1].trimEnd(), "php");
-      assert.match(translated, /^<\?php\n/, article.id);
-      assert.doesNotMatch(translated, /\bundefined\b/, article.id);
-      translatedExamples += 1;
+const lessonExamples = () =>
+  articles.flatMap((article) =>
+    [...article.body.matchAll(/```text\r?\n([\s\S]*?)```/g)]
+      .map((match) => ({ id: article.id, source: match[1].trimEnd() }))
+      .filter(({ source }) => isPseudocodeSource(source)),
+  );
+
+test("translated lesson examples are valid code and keep quoted text", () => {
+  const quotes = (code) => [...code.matchAll(/"(?:\\.|[^"\\])*"/g)].map(([text]) => text);
+  const translatable = lessonExamples().filter(({ source }) => canTranslate(source));
+  assert.ok(translatable.length > 100, `only ${translatable.length} examples`);
+
+  for (const { id, source } of translatable) {
+    const label = `${id}: ${source}`;
+    const { diagnostics } = ts.transpileModule(
+      translatePseudocode(source, "typescript"),
+      { reportDiagnostics: true },
+    );
+    assert.deepEqual(
+      diagnostics.map(({ messageText }) => messageText),
+      [],
+      label,
+    );
+    assert.match(translatePseudocode(source, "php"), /^<\?php\n/, label);
+    for (const language of ["typescript", "python", "java", "php"]) {
+      const translated = quotes(translatePseudocode(source, language));
+      for (const text of quotes(source))
+        assert.ok(translated.includes(text), `${language} changed ${text} in ${label}`);
     }
   }
-  assert.ok(translatedExamples > 0);
+});
+
+test("records and lists over several lines are translated as one value", () => {
+  const source = `SET learner TO {
+    name: "Ada",
+    active: TRUE
+}
+SET learner.name TO "Grace"
+DISPLAY learner.name`;
+  assert.equal(
+    translatePseudocode(source, "typescript"),
+    'let learner = {\n    name: "Ada",\n    active: true\n};\nlearner.name = "Grace";\nconsole.log(learner.name);',
+  );
+  assert.equal(
+    translatePseudocode(source, "python"),
+    'learner = {\n    "name": "Ada",\n    "active": True\n}\nlearner["name"] = "Grace"\nprint(learner["name"])',
+  );
+  assert.equal(
+    translatePseudocode(source, "java"),
+    'var learner = new HashMap<>(Map.of(\n    "name", "Ada",\n    "active", true\n));\nlearner.put("name", "Grace");\nSystem.out.println(learner.get("name"));',
+  );
+  assert.equal(
+    translatePseudocode(source, "php"),
+    '<?php\n$learner = [\n    "name" => "Ada",\n    "active" => true\n];\n$learner["name"] = "Grace";\nprint_r($learner["name"]);',
+  );
+  const recordExamples = lessonExamples().filter(({ id, source: example }) =>
+    ["lists-and-records", "data-types"].includes(id) && /[{[]\n/.test(example),
+  );
+  assert.ok(recordExamples.length > 0);
+  for (const { id, source: example } of recordExamples)
+    assert.ok(canTranslate(example), `${id}: ${example}`);
+});
+
+test("the bridge is hidden for notation without a translation", () => {
+  for (const source of [
+    "SAVE task",
+    "SET task TO LOAD TASK WITH ID task_id",
+    "IF title IS MISSING THEN\n    DISPLAY title\nEND IF",
+    "IF ready THEN\n    DISPLAY 1",
+    "DISPLAY 1\nEND IF",
+    'SET visited TO SET("home")',
+  ])
+    assert.equal(canTranslate(source), false, source);
+});
+
+test("NOT covers a whole comparison and reserved names stay usable", () => {
+  assert.equal(
+    translatePseudocode("SET open TO NOT score IS EQUAL TO 3", "typescript"),
+    "let open = !(score == 3);",
+  );
+  assert.match(
+    translatePseudocode("SET total TO double(4)", "java"),
+    /var total = double_\(4\);/,
+  );
+  assert.equal(
+    translatePseudocode('READ "Name" INTO new\nSET new TO 1', "typescript"),
+    'let new_ = prompt("Name");\nnew_ = 1;',
+  );
+});
+
+test("lists are copied when they are handed on", () => {
+  const nested = executePseudocode("SET log TO [1]\nAPPEND log TO log\nDISPLAY log");
+  assert.equal(nested.error, undefined);
+  assert.deepEqual(nested.output, ["[1, [1]]"]);
+
+  const copied = executePseudocode(
+    "SET a TO [1]\nSET b TO a\nAPPEND 2 TO b\nFUNCTION grow(items)\n    APPEND 3 TO items\n    RETURN items\nEND FUNCTION\nDISPLAY grow(a)\nDISPLAY a\nDISPLAY b",
+  );
+  assert.equal(copied.error, undefined);
+  assert.deepEqual(copied.output, ["[1, 3]", "[1]", "[1, 2]"]);
+
+  const endless = executePseudocode(
+    "SET log TO [1]\nWHILE TRUE\n    APPEND log TO log\nEND WHILE",
+  );
+  assert.match(endless.error, /more than 1000 items/);
+  const nestedLists = executePseudocode(
+    "SET log TO [1]\nFOR i FROM 1 TO 8\n    APPEND log TO log\nEND FOR\nSET all TO []\nWHILE TRUE\n    APPEND log TO all\nEND WHILE",
+  );
+  assert.match(nestedLists.error, /more than 1000 items/);
+
+  const compared = executePseudocode(
+    "SET a TO [1, [2]]\nSET b TO a\nDISPLAY a IS EQUAL TO b\nAPPEND 3 TO b\nDISPLAY a IS NOT EQUAL TO b",
+  );
+  assert.deepEqual(compared.output, ["true", "true"]);
 });
 
 test("pseudocode keywords inside quoted text stay literal", () => {

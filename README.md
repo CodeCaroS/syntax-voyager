@@ -61,7 +61,7 @@ END WHILE
 | --- | --- |
 | **Knowledge galaxy** | 50 lessons in 5 sectors: Origin sector, Systems frontier, Algorithm belt, Reliability expanse, Engineering outpost. Drag, zoom, search, or move with the keyboard. |
 | **Lessons** | Prerequisites, related lessons, an on-page heading navigator, and exercises with hidden solutions. |
-| **Language bridge** | Shows lesson pseudocode next to TypeScript, Python, Java, and PHP. |
+| **Language bridge** | Shows lesson pseudocode next to TypeScript, Python, Java, and PHP, wherever the example can be translated. |
 | **Flight simulator** | 15 missions with an editable program, step-by-step trace, variables, output, call stack, loop protection, and automatic checks. |
 | **Mission Control** | 5 learning routes (from *Cadet launch* to *Engineering officer*), 4 guided expeditions, and progress across all sectors. |
 | **Sector gates** | 4 black-hole checkpoints. You unlock the next sector by finishing the current one and answering a concept question. |

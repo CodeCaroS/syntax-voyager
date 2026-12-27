@@ -10,7 +10,7 @@ import {
 export default function LanguageBridge({ source }: { source: string }) {
   const [language, setLanguage] = useState<BridgeLanguage>("pseudocode");
   const translated = useMemo(
-    () => translatePseudocode(source, language),
+    () => translatePseudocode(source, language) ?? source,
     [language, source],
   );
 

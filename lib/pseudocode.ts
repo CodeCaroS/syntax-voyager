@@ -111,6 +111,7 @@ interface Token {
 }
 
 const MAX_TRACE_FRAMES = 400;
+const MAX_LIST_ITEMS = 1_000;
 
 function normalizeKeywords(code: string) {
   return code
@@ -234,6 +235,14 @@ function tokenize(expression: string) {
   return tokens;
 }
 
+/** Lists are values: two lists are equal when their items are. */
+function isSameValue(left: RuntimeValue, right: RuntimeValue): boolean {
+  return Array.isArray(left) && Array.isArray(right)
+    ? left.length === right.length &&
+        left.every((item, index) => isSameValue(item, right[index]))
+    : left === right;
+}
+
 function applyOperator(
   operator: string,
   left: RuntimeValue,
@@ -252,9 +261,9 @@ function applyOperator(
       if (Number(right) === 0) throw new Error("Cannot divide by zero");
       return Number(left) / Number(right);
     case "==":
-      return left === right;
+      return isSameValue(left, right);
     case "!=":
-      return left !== right;
+      return !isSameValue(left, right);
     case ">":
       return Number(left) > Number(right);
     case "<":
@@ -604,6 +613,16 @@ function displayValue(value: RuntimeValue): string {
   return String(value);
 }
 
+function countItems(value: RuntimeValue): number {
+  return Array.isArray(value)
+    ? value.reduce((count: number, item) => count + 1 + countItems(item), 0)
+    : 0;
+}
+
+// Handing on a value copies it (see values-and-variables.md), so two names
+// never share a list and no list can contain itself.
+const copyValue = (value: RuntimeValue): RuntimeValue => structuredClone(value);
+
 export function executePseudocode(source: string): ExecutionResult {
   const output: string[] = [];
   const frames: TraceFrame[] = [];
@@ -619,6 +638,11 @@ export function executePseudocode(source: string): ExecutionResult {
       if (frames.length >= MAX_TRACE_FRAMES)
         throw new Error(
           `Simulation stopped after ${MAX_TRACE_FRAMES} steps. Check loop termination.`,
+        );
+      // Every step keeps a copy of all variables, and a list can double per step.
+      if (countItems(Object.values(scope)) > MAX_LIST_ITEMS)
+        throw new Error(
+          `Simulation stopped: the lists hold more than ${MAX_LIST_ITEMS} items.`,
         );
       frames.push({
         line: statement.line,
@@ -647,7 +671,7 @@ export function executePseudocode(source: string): ExecutionResult {
         // inside a function never leak out. Results travel back via RETURN.
         const localScope: Record<string, RuntimeValue> = structuredClone(globals);
         definition.parameters.forEach((parameter, index) => {
-          localScope[parameter] = values[index];
+          localScope[parameter] = copyValue(values[index]);
         });
         try {
           runStatements(definition.body, localScope, [...stack, name]);
@@ -663,7 +687,7 @@ export function executePseudocode(source: string): ExecutionResult {
       for (const statement of statements) {
         switch (statement.kind) {
           case "set":
-            scope[statement.name] = evaluate(statement.expression);
+            scope[statement.name] = copyValue(evaluate(statement.expression));
             trace(statement, scope, stack);
             break;
           case "display":
@@ -678,7 +702,7 @@ export function executePseudocode(source: string): ExecutionResult {
             const target = scope[statement.target];
             if (!Array.isArray(target))
               throw new Error(`"${statement.target}" is not a list`);
-            target.push(evaluate(statement.expression));
+            target.push(copyValue(evaluate(statement.expression)));
             trace(statement, scope, stack);
             break;
           }
@@ -712,7 +736,7 @@ export function executePseudocode(source: string): ExecutionResult {
             if (!Array.isArray(values))
               throw new Error(`"${statement.expression}" is not a list`);
             for (const value of values) {
-              scope[statement.name] = value;
+              scope[statement.name] = copyValue(value);
               trace(statement, scope, stack);
               runStatements(statement.body, scope, stack);
             }
